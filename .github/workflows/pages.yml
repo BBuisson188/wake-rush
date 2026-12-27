@@ -1,0 +1,78 @@
+name: Test and publish
+on:
+  push:
+    branches: [main, 'codex/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  promote:
+    needs: verify
+    if: startsWith(github.ref, 'refs/heads/codex/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # A token push does not trigger another push workflow.
+      - run: |
+          git push origin HEAD:refs/heads/main
+          gh workflow run pages.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: github-pages
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Check production revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$GITHUB_SHA"
+      - id: publish
+        uses: actions/deploy-pages@v4
+      - name: Check live HTML and bundled script
+        run: |
+          base=https://bbuisson188.github.io/wake-rush/
+          for attempt in {1..12}; do
+            if curl -fsS "$base" > index.html && grep -q 'Wake Rush' index.html &&
+              script=$(grep -oE '/wake-rush/assets/[^"]+\.js' index.html | head -1) &&
+              test -n "$script" && curl -fsS "https://bbuisson188.github.io$script" | grep -q 'Deployment check passed'; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1

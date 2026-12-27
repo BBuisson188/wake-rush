@@ -1,13 +1,128 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Wake Rush</title>
-</head>
-<body>
-  <h1>Wake Rush</h1>
-  <p id="status">Loading…</p>
-  <script type="module" src="./src/status.ts"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#052638" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+    <link rel="icon" href="/small.png" />
+    <title>Wake Rush</title>
+  </head>
+  <body>
+    <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="sound" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14" />
+      </symbol>
+      <symbol id="mute" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6" />
+      </symbol>
+      <symbol id="help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9 9a3 3 0 1 1 5 2l-2 2v1m0 3h.01" />
+      </symbol>
+      <symbol id="camera" viewBox="0 0 24 24">
+        <path d="M3 7h5l2-3h5l2 3h4v13H3z" />
+        <circle cx="12" cy="13" r="4" />
+      </symbol>
+      <symbol id="eye" viewBox="0 0 24 24">
+        <path d="M2 12Q12 -2 22 12Q12 26 2 12Z" />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="pause" viewBox="0 0 24 24">
+        <path stroke-width="5" d="M8 4v16M16 4v16" />
+      </symbol>
+      <symbol id="pin" viewBox="0 0 24 24">
+        <path d="M12 22Q4 14 4 9a8 8 0 0 1 16 0Q20 14 12 22Z" />
+        <circle cx="12" cy="9" r="2.8" />
+      </symbol>
+      <symbol id="flash" viewBox="0 0 24 24">
+        <path fill="currentColor" d="M14 2 4 14h7l-1 8 10-13h-7z" />
+      </symbol>
+    </svg>
+    <main id="home">
+      <div id="tools">
+        <button id="audio" aria-label="Toggle sound">
+          <svg><use href="#sound" /></svg></button
+        ><button id="helpBtn" aria-label="Controls">
+          <svg><use href="#help" /></svg>
+        </button>
+      </div>
+      <section id="brand">
+        <h1>WAKE<br /><span>RUSH</span></h1>
+        <div id="where">
+          <svg><use href="#pin" /></svg>Lake Lanier <i></i> Georgia
+        </div>
+        <button class="cta" id="play" disabled>
+          <svg viewBox="0 0 24 24">
+            <path fill="currentColor" d="M5 3v18l16-9z" />
+          </svg>
+          Free Ride
+        </button>
+      </section>
+      <footer>
+        <button id="offline">Checking offline…</button
+        ><button id="version">What's new</button>
+      </footer>
+    </main>
+    <main id="hud" hidden>
+      <div id="speed"><strong>0</strong> MPH</div>
+      <div id="actions">
+        <button id="rear" aria-label="Hold to look behind">
+          <svg><use href="#eye" /></svg></button
+        ><button id="cam" aria-label="Change camera">
+          <svg><use href="#camera" /></svg></button
+        ><button id="pauseBtn" aria-label="Pause">
+          <svg><use href="#pause" /></svg>
+        </button>
+      </div>
+      <div id="message"></div>
+      <div id="helm" aria-label="Drag to steer">
+        <svg viewBox="0 0 220 220" id="wheel">
+          <circle cx="110" cy="110" r="98" stroke="#061b2c" stroke-width="20" />
+          <circle cx="110" cy="110" r="106" stroke="#b2dfe7" stroke-width="2" />
+          <path
+            stroke="#061b2c"
+            stroke-width="15"
+            d="M18 77l92 33 92-33M110 110v98"
+          />
+          <path stroke="#9ebdca" stroke-width="5" d="M20 77l90 33 90-33" />
+          <circle
+            cx="110"
+            cy="110"
+            r="23"
+            fill="#102738"
+            stroke="#adc5cf"
+            stroke-width="5"
+          />
+          <path stroke="#ff712d" stroke-width="9" d="M110 4v17" />
+        </svg>
+        <div>‹ &nbsp; STEER &nbsp; ›</div>
+      </div>
+      <div id="lever">
+        <output>0%</output>
+        <div id="track">
+          <div id="fuel"></div>
+          <div id="handle"></div>
+        </div>
+        <small>IDLE</small>
+      </div>
+      <button id="reverse">REV</button
+      ><button id="boost">
+        <svg><use href="#flash" /></svg><span>BOOST</span>
+      </button>
+    </main>
+    <dialog id="panel">
+      <h2></h2>
+      <article></article>
+      <div id="options"></div>
+      <button id="close" class="cta">Back</button>
+    </dialog>
+    <div id="error" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>

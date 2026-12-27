@@ -2,6 +2,9 @@
 
 Record each meaningful deployed game change here, with the actual build ID and concise user-facing release notes. Generate the in-game What's New from the same source where practical. Do not label a change deployed until the release has actually succeeded.
 
+## 0.1 — Lake Lanier
+Drive the Deep-V in Free Ride. Try the two chase cameras, reusable boost and touch steering. Download the lake for offline play from the title screen. Racing is coming in a later release.
+
 ## 2026-12-27 — Design handoff (documentation only)
 - Master game design, Codex standing instructions and credited visual references added.
 - Five course names and formats established, including Cape San Blas and the point-to-point Grand Canyon.

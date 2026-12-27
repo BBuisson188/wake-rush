@@ -6,3 +6,17 @@
 - [AGENTS.md](AGENTS.md) — permanent Codex Cloud development and automatic deployment rules.
 - [Visual references](docs/VISUAL_REFERENCES.md) — credited real-world photographs and original illustrated concepts.
 - [Live game (GitHub Pages)](https://bbuisson188.github.io/wake-rush/) — sole owner testing URL; check the game's actual build ID as development progresses.
+
+## Cloud workflow
+
+In the existing Codex Cloud checkout, use Node 24 and `npm ci`. Run `npm run dev` for development. Use `npm run lint && npm run build && npm test` for release checks. The Chromium browser test uses `CHROME_BIN` or the Cloud image's /usr/bin/chromium. Vite builds for Safari 17. Production builds generate the short commit ID, release notes and a digest list for the service worker. Rebuild after committing to check the release identity.
+
+Start on current main. Push a verified owner commit to a fresh same-repository `codex/**` branch for automatic testing, fast-forward promotion, and dispatch of the main build. A divergent branch needs reconciliation and fresh tests. Only main publishes dist. The workflow waits for any legacy Pages branch publication before publishing the built artifact. GitHub Actions as the Pages source avoids the temporary exposure of unbuilt files during a legacy publication.
+
+## Free Ride
+
+Use both thumbs in landscape. Drag near the wheel to steer. Slide the throttle up or down and release to retain power. Hold REV at idle. Tap boost for five seconds of extra power, then allow ten seconds to recharge. The camera button switches views. The eye looks back while held. Open the question mark for keyboard and gamepad controls.
+
+For offline use, add the game to the Home Screen in Safari and open it there online. Wait for **Offline Ready** in that app. Tap the indicator to check files and updates again before travelling. iPadOS can evict cached data. Reopen online if repair is needed.
+
+Simulation runs at 60 fixed steps per second. Three.js renders procedural geometry, instanced trees, a reduced-resolution reflection and a dynamic wave mesh. Graphics resolution can decrease under sustained load. No external runtime services. Font and renderer licenses are in public/licenses.txt.

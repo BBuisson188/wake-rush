@@ -1,15 +1,120 @@
-import test from 'node:test'
-import assert from 'node:assert/strict'
-import { chromium } from 'playwright-core'
-import { preview } from 'vite'
-
-test('built module runs under the GitHub Pages project path', async t => {
-  const server = await preview({ preview: { host: '127.0.0.1', port: 4173, strictPort: true } })
-  t.after(() => server.close())
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/chromium' })
-  t.after(() => browser.close())
-  const page = await browser.newPage({ viewport: { width: 1024, height: 768 } })
-  const response = await page.goto('http://127.0.0.1:4173/wake-rush/')
-  assert.equal(response.status(), 200)
-  assert.equal(await page.locator('#status').textContent(), 'Deployment check passed.')
-})
+import test from "node:test";
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { preview } from "vite";
+import { readFileSync } from "node:fs";
+const { id } = JSON.parse(readFileSync("dist/build.json", "utf8"));
+test(
+  "drive with two thumbs, pause, reopen offline and repair a missing asset",
+  { timeout: 110000 },
+  async (t) => {
+    const server = await preview({
+      preview: { host: "127.0.0.1", port: 4173, strictPort: true },
+    });
+    t.after(() => server.close());
+    const browser = await chromium.launch({
+      executablePath: process.env.CHROME_BIN || "/usr/bin/chromium",
+      args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+    });
+    t.after(() => browser.close());
+    const context = await browser.newContext({
+      viewport: { width: 1024, height: 768 },
+      hasTouch: true,
+    });
+    const errors = [];
+    const bad = [];
+    context.on("response", (r) => {
+      if (r.status() >= 400) bad.push(r.url());
+    });
+    context.on("page", (p) => {
+      p.on("pageerror", (e) => errors.push(e.message));
+      p.on("console", (m) => {
+        if (m.type() === "error") errors.push([m.text(), m.location().url]);
+      });
+    });
+    const base = "http://127.0.0.1:4173/wake-rush/";
+    context.on("request", (r) => {
+      if (!r.url().startsWith(base) && !r.url().startsWith("data:"))
+        errors.push(r.url());
+    });
+    async function open() {
+      const p = await context.newPage();
+      const response = await p.goto(base);
+      assert.equal(response.status(), 200);
+      assert.ok((await p.textContent("#version")).includes(id));
+      await p.waitForSelector("#offline.ready");
+      assert.equal(await p.isEnabled("#play"), true);
+      return p;
+    }
+    const page = await open();
+    await page.tap("#play");
+    const cdp = await context.newCDPSession(page);
+    const left = { id: 1, x: 130, y: 650 },
+      right = { id: 2, x: 950, y: 660 };
+    const touch = (type, ...touchPoints) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    await touch("touchStart", left);
+    await touch("touchStart", left, right);
+    assert.equal(await page.textContent("output"), "0%");
+    left.x += 110;
+    right.y -= 158;
+    await touch("touchMove", left, right);
+    const rotation = () =>
+      parseFloat(document.querySelector("#wheel").style.transform.slice(7));
+    await page.waitForFunction(
+      () =>
+        parseFloat(document.querySelector("#wheel").style.transform.slice(7)) >
+        20,
+    );
+    assert.ok(parseInt(await page.textContent("output")) > 94);
+    await touch("touchEnd");
+    await page.waitForFunction(
+      () =>
+        parseFloat(document.querySelector("#wheel").style.transform.slice(7)) <
+        1,
+    );
+    assert.ok(Math.abs(await page.evaluate(rotation)) < 1);
+    assert.ok(parseInt(await page.textContent("output")) > 94);
+    await page.waitForFunction(
+      () => Number(document.querySelector("strong").textContent) > 4,
+    );
+    await page.tap("#boost");
+    await page.waitForSelector("#boost:disabled");
+    await page.tap("#cam");
+    await page.tap("#pauseBtn");
+    const speed = await page.textContent("strong");
+    await page.waitForTimeout(400);
+    assert.equal(await page.textContent("strong"), speed);
+    await page.tap("#close");
+    await page.close();
+    await context.setOffline(true);
+    const cold = await open();
+    assert.match(
+      await cold.evaluate(() => localStorage.getItem("wr.v1")),
+      /"far":true/,
+    );
+    await cold.click("#play");
+    await cold.keyboard.down("w");
+    await cold.waitForFunction(
+      () => Number(document.querySelector("strong").textContent) > 2,
+    );
+    await cold.keyboard.up("w");
+    await cold.keyboard.press("Escape");
+    await cold.getByText("Main menu", { exact: true }).click();
+    await cold.waitForSelector("#offline.ready");
+    const removed = await cold.evaluate(async () => {
+      const cache = await caches.open(
+        (await caches.keys()).find((k) => k.startsWith("wake-rush-v1-")),
+      );
+      return await cache.delete(new URL("./small.png", location.href));
+    });
+    await cold.click("#offline");
+    assert.ok(removed);
+    await cold.getByText("Retry download", { exact: true }).waitFor();
+    await context.setOffline(false);
+    await cold.click("#offline");
+    await cold.waitForSelector("#offline.ready");
+    assert.deepEqual(bad, []);
+    assert.deepEqual(errors, []);
+  },
+);

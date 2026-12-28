@@ -34,8 +34,8 @@ test("boost adds speed, expires and obeys Free Ride cooldown", () => {
 });
 test("shore impact recovers at idle, ends boost and points back into open water", () => {
   const d = new Drive();
-  d.z = -335;
-  d.safe = { x: 0, z: -335 };
+  d.z = -810;
+  d.safe = { x: 0, z: -810 };
   d.power = 1;
   d.fire();
   for (let n = 0; n < 200 && !d.crash; n++) d.step(1 / 60, 0);

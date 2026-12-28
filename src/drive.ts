@@ -1,4 +1,5 @@
-import { blocked, buoys, clamp, wave } from "./lake.ts";
+import { designs } from "./fleet.ts";
+import { Moorings, blocked, buoys, clamp, wave } from "./lake.ts";
 
 export class Drive {
   x = 0;
@@ -20,8 +21,15 @@ export class Drive {
   reverse = false;
   safe = { x: 0, z: 0 };
   sample = 0;
+  model = 0;
+  color = 0;
+  racing = false;
+  used = false;
+  moorings = new Moorings();
   fire() {
+    if (this.racing && this.used) return;
     if (!this.cooldown && !this.reverse && this.speed >= 0) {
+      this.used = true;
       this.boost = 5;
       this.cooldown = 15;
     }
@@ -47,27 +55,34 @@ export class Drive {
     this.sample = this.time + 0.6;
   }
   step(dt: number, turn: number) {
+    if (!this.racing) this.moorings.advance(dt);
     this.time += dt;
     for (const key of ["boost", "cooldown", "crash", "hit"] as const)
       this[key] = Math.max(0, this[key] - dt);
+    const spec = designs[this.model];
     const v = Math.abs(this.speed),
       run = clamp(v / 38);
     const airborne = this.y > wave(this.x, this.z, this.time) + 0.16;
     this.steer += (turn - this.steer) * (1 - Math.exp(-dt * 10));
-    const force = this.reverse ? -5 : this.boost ? 19 : this.power * 10.4;
+    const force = this.reverse
+      ? -5
+      : this.boost
+        ? spec.thrust * 1.84
+        : this.power * spec.thrust;
     const drag =
-      0.14 + 0.0031 * v + 0.15 * this.steer ** 2 + (this.reverse ? 0.82 : 0);
+      0.14 + spec.drag * v + 0.15 * this.steer ** 2 + (this.reverse ? 0.82 : 0);
     this.speed += dt * ((airborne ? 0.15 : 1) * (force - this.speed * drag));
     if (!force && v < 0.18) this.speed = 0;
     const rate =
       this.steer *
       clamp(this.speed / 6, -1, 1) *
+      spec.turn *
       (1.55 - 0.61 * run) *
       (airborne ? 0.22 : 1);
     this.yaw += rate * dt;
     this.course +=
       (this.yaw - this.course) *
-      (1 - Math.exp(-dt * (airborne ? 0.6 : 9 - 5 * run)));
+      (1 - Math.exp(-dt * (airborne ? 0.6 : spec.grip * (9 - 5 * run))));
     const dx = Math.sin(this.course),
       dz = -Math.cos(this.course);
     this.x += dx * this.speed * dt;
@@ -83,12 +98,23 @@ export class Drive {
       else if (this.reverse && !blocked(this.x - dx * 11, this.z - dz * 11))
         this.safe = { x: this.x, z: this.z };
     }
-    if (
-      !this.hit &&
-      buoys.some(([x, z]) => Math.hypot(x - this.x, z - this.z) < 2.05)
-    ) {
-      this.speed *= 0.68;
-      this.hit = 1;
+    if (!this.hit) {
+      const index = buoys.findIndex(
+        ([x, z]) =>
+          Math.abs(x - this.x) < 2.1 &&
+          Math.hypot(x - this.x, z - this.z) < 2.1,
+      );
+      if (index >= 0) {
+        const [x, z] = buoys[index];
+        const side =
+          (this.x - x) * Math.cos(this.yaw) + (this.z - z) * Math.sin(this.yaw);
+        const kick = (side < 0 ? -1 : 1) * (0.085 + 0.12 * run);
+        this.moorings.strike(index, this.yaw, this.speed);
+        this.yaw += kick;
+        this.course += kick * 1.6;
+        this.speed *= 0.68;
+        this.hit = 1;
+      }
     }
     const water = wave(this.x, this.z, this.time);
     this.vy -= 16 * dt;
@@ -97,7 +123,10 @@ export class Drive {
       if (this.vy < -6) this.speed *= 0.89;
       this.y = water;
       this.vy = clamp(
-        (wave(this.x + dx, this.z + dz, this.time) - water) * this.speed * 0.48,
+        (wave(this.x + dx, this.z + dz, this.time) - water) *
+          this.speed *
+          0.48 *
+          spec.waves,
         0,
         3.4,
       );

@@ -1,38 +1,98 @@
-// Metres, seconds, +x east, -z north. Elliptic shorelines drive both mesh and recovery.
+// Elliptic wooded islands. Each course owns its gate geometry and marker style.
 export const islands = [
-  [108, -168, 72, 105],
-  [-132, -257, 56, 51],
-  [-190, -65, 85, 65],
-  [210, 46, 93, 53],
-  [28, 210, 97, 61],
-  [-244, 186, 48, 89],
-  [270, -328, 69, 42],
-  [-42, -423, 137, 54],
-  [-360, -230, 53, 94],
-  [-415, 55, 64, 85],
-  [376, 210, 72, 124],
-  [8, 432, 150, 48],
-  [402, -112, 67, 111],
-  [-234, 338, 56, 38],
-  [182, 319, 32, 22],
+  [145, -192, 76, 108],
+  [-163, -280, 61, 74],
+  [-208, -44, 89, 82],
+  [202, 62, 69, 56],
+  [64, 267, 82, 74],
+  [-374, 238, 55, 103],
+  [310, -323, 78, 58],
+  [-198, -493, 95, 54],
+  [-366, -230, 53, 94],
+  [-514, 55, 64, 85],
+  [495, 203, 72, 99],
+  [33, 691, 153, 48],
+  [677, -84, 64, 101],
+  [-323, 505, 72, 44],
+  [218, 382, 45, 37],
+  [188, -700, 172, 52],
+  [414, -119, 37, 39],
+  [-545, -451, 69, 45],
+  [-68, -670, 48, 39],
+  [551, 493, 70, 49],
+  [-524, 411, 74, 85],
+  [620, -436, 53, 62],
+  [-174, 621, 44, 47],
 ];
-export const shore = 508;
-export const buoys = [
-  [-32, -76],
-  [32, -76],
-  [-58, -180],
-  [4, -180],
-  [14, -310],
-  [52, -265],
-  [177, -340],
-  [181, -280],
-  [266, -201],
-  [325, -195],
-  [278, -85],
-  [344, -64],
-  [129, -32],
-  [117, 14],
-];
+export const shore = 845;
+export type Point = { x: number; z: number };
+export const direction = (a: Point, b: Point) =>
+  Math.atan2(b.x - a.x, a.z - b.z);
+export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+export const distance = (a: Point, b: Point) =>
+  Math.hypot(a.x - b.x, a.z - b.z);
+const path = [
+  [0, 0],
+  [0, -182],
+  [-16, -358],
+  [123, -525],
+  [352, -519],
+  [537, -348],
+  [552, -143],
+  [434, 21],
+  [302, 151],
+  [369, 335],
+  [272, 525],
+  [41, 546],
+  [-176, 417],
+  [-225, 233],
+  [-83, 141],
+].map(([x, z]) => ({ x, z }));
+export const gates = path.map((p, i) => {
+  const prev = path[(i + path.length - 1) % path.length],
+    next = path[(i + 1) % path.length];
+  const angle = direction(prev, p),
+    bend = wrap(direction(p, next) - angle);
+  const yaw = i === 0 ? 0 : angle + bend / 2;
+  return {
+    ...p,
+    yaw,
+    bend,
+    dx: Math.sin(yaw),
+    dz: -Math.cos(yaw),
+    width: 46,
+    length: distance(prev, p),
+  };
+});
+export const lapLength = gates.reduce((total, g) => total + g.length, 0);
+export const buoys = gates.flatMap((g) =>
+  [-1, 1].map((side) => [
+    g.x - side * g.width * g.dz,
+    g.z + side * g.width * g.dx,
+  ]),
+);
+export const markerStyle = {
+  letter: "C",
+  port: "#008d54",
+  starboard: "#ef2638",
+};
+export class Moorings {
+  swings = buoys.map(() => ({ t: 0, x: 0, z: 0 }));
+  advance(dt: number) {
+    for (const s of this.swings) s.t = Math.max(0, s.t - dt);
+  }
+  strike(index: number, yaw: number, speed: number) {
+    const s = this.swings[index],
+      power = Math.min(1, 0.3 + Math.abs(speed) * 0.03);
+    s.x = -Math.cos(yaw) * power;
+    s.z = -Math.sin(yaw) * power;
+    s.t = 2.4;
+  }
+  angle(index: number) {
+    const age = 2.4 - this.swings[index].t;
+    return Math.sin(age * 2.5 * Math.PI) * Math.exp(-age * 1.25);
+  }
+}
 export const clamp = (n: number, a = 0, b = 1) => Math.max(a, Math.min(b, n));
 export function wave(x: number, z: number, t: number) {
   return (

@@ -40,6 +40,19 @@ export class Motor {
       this.voices = [];
     }
   }
+  beep(hz: number, length = 0.17) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const o = ctx.createOscillator(),
+      g = ctx.createGain();
+    o.frequency.value = hz;
+    o.connect(g);
+    g.connect(ctx.destination);
+    g.gain.value = 0.1;
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + length);
+    o.start();
+    o.stop(ctx.currentTime + length);
+  }
   tick(active: boolean, speed: number, power: number) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;

@@ -143,3 +143,8 @@ Sound is crucial: distinct engine tones with throttle/RPM and speed response; re
 - [ ] All gameplay available offline once preloaded; installed PWA and Safari tested with network disabled, closed and reopened. Test failed update/partial cache and save persistence; accurate offline readiness. Reference documentation images not runtime assets.
 - [ ] GitHub Actions green builds and fully automatic publish from completed, tested changes, with live actual version matching deployed commit and change notes. Owner never downloads/builds locally or approves routine merges. Unverified setup conditions reported truthfully (see AGENTS.md).
 - [ ] Final report identifies what was tested automatically vs physically on iPad, known limitations and the next milestone. No pretend device or deployment validation.
+
+## Lake Lanier implementation decisions · 0.2
+
+- Three 3.07 km laps with 15 pairs of numbered C daymarks. Each location will have its own marker design. Lanier uses green odd numbers to port, red even numbers to starboard, and a damped swing on contact. Impacts slow and deflect the hull.
+- Each of the three hulls has six paint options with a unique number per hull and paint combination. Every grid uses six different colors. Both Free Ride and Quick Race support swapping the steering and throttle sides.

@@ -411,3 +411,275 @@ dialog .cta {
     height: 48vh;
   }
 }
+
+#play {
+  background: #082437c9;
+  border: 1px solid #e1f8ff91;
+  box-shadow: 0 3px 6px #02182733;
+  margin-top: clamp(12px, 2vh, 22px);
+  font-size: clamp(21px, 4 * var(--unit), 36px);
+  height: clamp(42px, 8 * var(--unit), 70px);
+}
+#play svg {
+  display: none;
+}
+#play:hover {
+  background: #103a52;
+}
+#hud.swap #helm {
+  left: auto;
+  right: 0;
+}
+#hud.swap #wheel,
+#hud.swap #helm div {
+  left: auto;
+  right: var(--right);
+}
+#hud.swap #lever {
+  left: var(--left);
+  right: auto;
+}
+#hud.swap #boost,
+#hud.swap #reverse {
+  right: auto;
+  left: calc(var(--left) + clamp(84px, 14vh, 127px));
+}
+#race {
+  pointer-events: none;
+  text-shadow: 0 2px 4px #001c34;
+  font-variant-numeric: tabular-nums;
+}
+#race div,
+#map {
+  position: absolute;
+}
+#timing,
+#guide,
+#gate {
+  background: #052236d9;
+  border-radius: 10px;
+  font-size: clamp(12px, 2.2vh, 19px);
+  font-weight: 800;
+}
+#timing {
+  left: var(--left);
+  top: var(--edge);
+  padding: 8px 13px;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 12px;
+  text-transform: uppercase;
+}
+#rank {
+  font:
+    italic 900 clamp(32px, 6vh, 60px)/1 "Barlow Condensed",
+    sans-serif;
+  grid-row: span 2;
+}
+#time {
+  font-size: 0.85em;
+  color: #bbebff;
+}
+#map {
+  inset: auto;
+  top: calc(var(--edge) + clamp(56px, 6vh + 25px, 90px));
+  left: var(--left);
+  width: clamp(74px, 18vh, 160px);
+  height: auto;
+  background: #05223696;
+  border-radius: 14px;
+}
+#guide {
+  top: var(--edge);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  white-space: nowrap;
+}
+#arrow {
+  display: inline-block;
+  font-size: 1.75em;
+  vertical-align: middle;
+  line-height: 1;
+  margin-right: 8px;
+}
+#gate {
+  transform: translate(-50%, -100%);
+  padding: 4px 9px;
+  font-size: clamp(11px, 1.8vh, 17px);
+  color: #ffe4a8;
+  white-space: nowrap;
+}
+#gate:after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 9px);
+  border: 9px solid transparent;
+  border-top-color: #ffc448;
+}
+#countdown {
+  top: 36%;
+  width: 100%;
+  text-align: center;
+  font:
+    italic 900 16vh/1 "Barlow Condensed",
+    sans-serif;
+  text-shadow:
+    0 5px #ff611e,
+    0 7px 12px #09243e;
+}
+#hud.racing #speed {
+  left: 50%;
+  top: auto;
+  bottom: var(--bottom);
+  transform: translateX(-50%);
+  padding: 7px 12px;
+  font-size: 12px;
+}
+#hud.racing #speed strong {
+  font-size: clamp(28px, 5.2vh, 50px);
+}
+#hud.racing #message {
+  top: 15%;
+}
+#panel article {
+  font-variant-numeric: tabular-nums;
+}
+#panel.results article {
+  font-weight: 600;
+  line-height: 1.6;
+}
+@media (max-height: 480px) {
+  #brand {
+    top: 45%;
+  }
+  #brand h1 {
+    font-size: 17vh;
+  }
+  #where {
+    margin: 3vh 0 2vh;
+  }
+  #play {
+    height: 38px;
+  }
+  #actions {
+    gap: 4px;
+  }
+  #timing {
+    padding: 6px;
+  }
+}
+@media (orientation: portrait) {
+  #brand {
+    top: 29%;
+  }
+  #hud.racing #speed {
+    bottom: 33%;
+  }
+  #guide {
+    top: 14%;
+  }
+  #actions {
+    gap: 4px;
+  }
+  #actions button {
+    width: 40px;
+    height: 40px;
+  }
+}
+#garage {
+  position: absolute;
+  bottom: 13%;
+  left: 68%;
+  transform: translateX(-50%);
+  width: clamp(288px, 43vw, 405px);
+  border: 1px solid #f6fbff4a;
+  background: linear-gradient(120deg, #042139ec, #06253ac7);
+  border-radius: 16px;
+  box-shadow: 0 6px 20px #03172744;
+  padding: 6px 10px;
+}
+#design,
+#swatches {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+}
+#design button {
+  width: 44px;
+  height: 44px;
+  font-size: 32px;
+  border: 0;
+  background: none;
+}
+#design button:active {
+  color: var(--orange);
+}
+#model {
+  font:
+    italic 900 clamp(19px, 3.7vh, 28px)/1 "Barlow Condensed",
+    sans-serif;
+  text-transform: uppercase;
+}
+#spec {
+  display: block;
+  color: #d4edff;
+  font-size: clamp(12px, 2vh, 16px);
+  margin-top: 4px;
+}
+#swatches {
+  justify-content: center;
+}
+#swatches button {
+  width: 16%;
+  max-width: 52px;
+  height: 44px;
+  border: 0;
+  background: none;
+}
+#swatches button:before {
+  content: "";
+  width: 27px;
+  height: 27px;
+  border: 2px solid #ffffff50;
+  background: linear-gradient(#fff4, transparent 50%, #0003), var(--color);
+  border-radius: 50%;
+}
+#swatches button[aria-pressed="true"]:before {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  #garage {
+    bottom: 10%;
+    padding: 0 6px;
+    width: max(272px, 38vw);
+  }
+  #design button,
+  #swatches button {
+    height: 36px;
+  }
+  #swatches button:before {
+    width: 19px;
+    height: 19px;
+  }
+  #model {
+    font-size: 17px;
+  }
+  #spec {
+    margin-top: 0;
+    font-size: 11px;
+  }
+}
+@media (orientation: portrait) {
+  #garage {
+    left: 50%;
+    bottom: 10%;
+  }
+  #brand {
+    top: 25%;
+  }
+}

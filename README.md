@@ -20,3 +20,9 @@ Use both thumbs in landscape. Drag near the wheel to steer. Slide the throttle u
 For offline use, add the game to the Home Screen in Safari and open it there online. Wait for **Offline Ready** in that app. Tap the indicator to check files and updates again before travelling. iPadOS can evict cached data. Reopen online if repair is needed.
 
 Simulation runs at 60 fixed steps per second. Three.js renders procedural geometry, instanced trees, a reduced-resolution reflection and a dynamic wave mesh. Graphics resolution can decrease under sustained load. No external runtime services. Font and renderer licenses are in public/licenses.txt.
+
+## Lake Lanier Quick Race
+
+Use the title screen arrows and swatches to preview three boats in six colors. Each combination has a fixed number. The question mark and pause menu both open Controls. Swap controls moves steering and the entire throttle cluster. Selection, steering, camera, assistance and sound settings persist on this device.
+
+In Quick Race, select Easy, Normal or Hard. Push up the throttle during the countdown. Cross the start line and complete three laps of the 3.07 km course, passing the highlighted gates in order. Keep odd green C markers to port and even red C markers to starboard. A missed gate needs a forward crossing. Use Pause → Return to course to recover at the previous gate at idle. One five-second boost is available per race. Best laps and finish times are saved per hull and difficulty.

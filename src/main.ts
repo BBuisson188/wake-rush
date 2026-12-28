@@ -1,3 +1,6 @@
+import { designs, palette, paints, numberFor } from "./fleet";
+import { Race, levels, clock, names } from "./race";
+import { display } from "./raceHud";
 import "./style.css";
 import { View } from "./render";
 import { Drive } from "./drive";
@@ -17,6 +20,13 @@ let d = new Drive(),
   muted = false,
   sensitivity = 1,
   turn = 0;
+let race: Race | undefined;
+let model = 0,
+  color = 0;
+let swapped = false,
+  showMap = true,
+  assist = true,
+  level = 1;
 let lastKeys = new Set<string>(),
   padTurn = 0,
   padLook = false;
@@ -41,15 +51,75 @@ function note(msg: string, seconds = 1.6) {
 }
 function save() {
   try {
-    localStorage.setItem("wr.v1", JSON.stringify({ muted, far, sensitivity }));
+    localStorage.setItem(
+      "wr.v1",
+      JSON.stringify({
+        muted,
+        far,
+        sensitivity,
+        swapped,
+        showMap,
+        assist,
+        level,
+        model,
+        color,
+      }),
+    );
   } catch {}
 }
 try {
   const prefs = JSON.parse(localStorage.getItem("wr.v1") || "{}");
   muted = !!prefs.muted;
+  if (designs[prefs.model] && Number.isInteger(prefs.model))
+    model = prefs.model;
+  if (palette[prefs.color] && Number.isInteger(prefs.color))
+    color = prefs.color;
+  swapped = !!prefs.swapped;
+  showMap = prefs.showMap !== false;
+  assist = prefs.assist !== false;
+  if ([0, 1, 2].includes(prefs.level)) level = prefs.level;
   far = !!prefs.far;
   sensitivity = clamp(Number(prefs.sensitivity) || 1, 0.6, 1.5);
 } catch {}
+function layout() {
+  $("hud").classList.toggle("swap", swapped);
+}
+layout();
+function garage() {
+  d.model = model;
+  d.color = color;
+  $("model").textContent = designs[model].name;
+  $("spec").textContent =
+    "#" +
+    numberFor(model, color) +
+    "  ·  " +
+    paints[color] +
+    "  ·  " +
+    ["Balanced", "Top speed", "Agile"][model];
+  Array.from($("swatches").children).forEach((el, i) =>
+    el.setAttribute("aria-pressed", String(i === color)),
+  );
+  save();
+}
+palette.forEach((paint, i) => {
+  const swatch = document.createElement("button");
+  swatch.style.setProperty("--color", paint);
+  swatch.setAttribute("aria-label", paints[i]);
+  swatch.onclick = () => {
+    color = i;
+    garage();
+  };
+  $("swatches").append(swatch);
+});
+$("next").onclick = () => {
+  model = (model + 1) % 3;
+  garage();
+};
+$("prev").onclick = () => {
+  model = (model + 2) % 3;
+  garage();
+};
+garage();
 function sound() {
   $("audio")
     .querySelector("use")!
@@ -62,6 +132,7 @@ function dialog(
   options: Record<string, () => void> = {},
 ) {
   clear();
+  panel.classList.remove("results");
   panel.querySelector("h2")!.textContent = title;
   panel.querySelector("article")!.textContent = text;
   $("options").replaceChildren();
@@ -75,6 +146,10 @@ function dialog(
   if (!panel.open) panel.showModal();
 }
 function close() {
+  if (race?.player.finish) {
+    launch(true);
+    return;
+  }
   panel.close();
   if (!menu && !muted) motor.start();
   if (menu) check();
@@ -95,6 +170,22 @@ function controls() {
     "Controls",
     "Drag left or right anywhere near the wheel. Release to center. Slide the lever up for power, down for idle. It stays where you leave it. Hold REV at idle.\n\nW/S or ↑/↓ power · A/D or ←/→ steer\nSpace boost · R reverse · C camera · B look back · Esc pause\n\nGamepad: left stick, triggers for power, A boost, Y camera, LB rear, Start pause.",
     {
+      ["Swap controls · Wheel " + (swapped ? "right" : "left")]: () => {
+        swapped = !swapped;
+        layout();
+        save();
+        controls();
+      },
+      ["Minimap · " + (showMap ? "On" : "Off")]: () => {
+        showMap = !showMap;
+        save();
+        controls();
+      },
+      ["Gate & turn hints · " + (assist ? "On" : "Off")]: () => {
+        assist = !assist;
+        save();
+        controls();
+      },
       ["Steering  ·  " + Math.round(sensitivity * 100) + "%"]: () => {
         sensitivity = sensitivity === 1 ? 1.3 : sensitivity > 1 ? 0.7 : 1;
         save();
@@ -104,12 +195,23 @@ function controls() {
   );
 }
 $("helpBtn").onclick = controls;
-$("version").textContent = "v0.1 · " + BUILD + "  ›";
+$("version").textContent = "v0.2 · " + BUILD + "  ›";
 $("version").onclick = () => dialog("What's new", NOTES + "\n\nBuild " + BUILD);
 const check = offline($("offline"), () => menu);
-function launch(home = false) {
+function launch(home = false, quick = false) {
   clear();
-  d = new Drive();
+  race = quick
+    ? new Race(level, Math.floor(Math.random() * 3), model, color)
+    : undefined;
+  d = race?.player ?? new Drive();
+  d.model = model;
+  d.color = color;
+  $("hud").classList.toggle("racing", quick);
+  $("race").hidden = !quick;
+  if (quick && !muted) {
+    motor.start();
+    motor.beep(440);
+  }
   menu = home;
   panel.close();
   accumulator = 0;
@@ -126,6 +228,64 @@ function launch(home = false) {
     );
   }
 }
+function setupRace() {
+  dialog(
+    "Lake Lanier",
+    designs[model].name +
+      "   #" +
+      numberFor(model, color) +
+      "\n3 laps  ·  3.07 km each  ·  6 boats\nPass between the marked pairs in order. Green on your left, red on your right. Set your throttle before GO. One boost for the whole race.",
+    {
+      ["Difficulty · " + levels[level]]: () => {
+        level = (level + 1) % 3;
+        save();
+        setupRace();
+      },
+      "Start race": () => launch(false, true),
+    },
+  );
+}
+$("quick").onclick = setupRace;
+function results(r: Race) {
+  const p = r.player,
+    rank = r.standings().indexOf(p) + 1;
+  const key = "wr.lanier.3." + model + "." + level;
+  let best = p.finish,
+    lap = Math.min(...p.splits);
+  try {
+    const old = JSON.parse(localStorage.getItem(key) || "{}");
+    best = Math.min(best, old.best || Infinity);
+    lap = Math.min(lap, old.lap || Infinity);
+    localStorage.setItem(key, JSON.stringify({ best, lap }));
+  } catch {}
+  const rows = r
+    .standings()
+    .map(
+      (b, i) =>
+        i +
+        1 +
+        "   " +
+        names[b.id] +
+        "  #" +
+        numberFor(b.model, b.color) +
+        "    ·    " +
+        (b.finish ? clock(b.finish) : "Racing on lap " + b.lap),
+    );
+  dialog(
+    rank === 1 ? "Victory!" : "Finish  ·  " + rank + " / 6",
+    rows.join("\n") +
+      "\n\n" +
+      levels[level] +
+      " best    " +
+      clock(best) +
+      "   /   Lap    " +
+      clock(lap),
+    { Rematch: () => launch(false, true) },
+  );
+  panel.classList.add("results");
+  $("close").textContent = "Main menu";
+  if (!muted) motor.beep(1180, 0.52);
+}
 $("play").onclick = () => launch();
 function pause() {
   if (menu) return;
@@ -136,15 +296,31 @@ function pause() {
   pauseMenu();
 }
 function pauseMenu() {
-  dialog("Paused", "Lake Lanier   /   Free Ride", {
-    "Restart ride": () => launch(),
-    Controls: controls,
-    [muted ? "Sound off" : "Sound on"]: () => {
-      toggle();
-      pauseMenu();
+  dialog(
+    "Paused",
+    "Lake Lanier   /   " +
+      (race ? "Quick Race · " + levels[level] : "Free Ride"),
+    {
+      [race ? "Restart race" : "Restart ride"]: () => launch(false, !!race),
+      ...(race && !race.countdown
+        ? {
+            "Return to course": () => {
+              race!.player.rejoin(race!.boats);
+              close();
+            },
+          }
+        : {}),
+      Controls: controls,
+      [muted ? "Sound off" : "Sound on"]: () => {
+        toggle();
+        pauseMenu();
+      },
+      "Main menu": () => launch(true),
     },
-    "Main menu": () => launch(true),
-  });
+  );
+}
+function fire() {
+  if (!race?.countdown) d.fire();
 }
 function cam() {
   far = !far;
@@ -154,7 +330,7 @@ function cam() {
 $("cam").onclick = cam;
 $("pauseBtn").onclick = pause;
 $("boost").onclick = () => {
-  if (active()) d.fire();
+  if (active()) fire();
 };
 function capture(
   id: string,
@@ -232,7 +408,7 @@ window.onkeydown = (e) => {
   e.preventDefault();
   keys.add(e.code);
   if (e.code === "Escape" || e.code === "KeyP") pause();
-  if (e.code === "Space") d.fire();
+  if (e.code === "Space") fire();
   if (e.code === "KeyC") cam();
 };
 window.onkeyup = (e) => keys.delete(e.code);
@@ -257,7 +433,7 @@ function gamepad() {
   if (!menu && tap("9")) pause();
   if (menu && !panel.open && tap("0")) launch();
   if (active()) {
-    if (tap("0")) d.fire();
+    if (tap("0")) fire();
     if (tap("3")) cam();
     padTurn = analog(pad?.axes[0] || 0);
     padLook = pressed.has("4");
@@ -275,20 +451,30 @@ function hud() {
   const pct = Math.round(d.power * 100) + "%";
   out.textContent = pct;
   $("fuel").style.height = $("handle").style.bottom = pct;
-  btn("boost").disabled = d.cooldown > 0 || d.reverse || d.speed < 0;
-  boost.textContent = d.cooldown
-    ? Math.ceil(d.boost || d.cooldown) + "s"
-    : "BOOST";
+  btn("boost").disabled =
+    !!race?.countdown ||
+    (d.racing && d.used) ||
+    d.cooldown > 0 ||
+    d.reverse ||
+    d.speed < 0;
+  boost.textContent =
+    d.racing && d.used && !d.boost
+      ? "USED"
+      : d.cooldown
+        ? Math.ceil(d.boost || d.cooldown) + "s"
+        : "BOOST";
   btn("reverse").disabled = !!(d.power || d.boost || d.speed > 2);
-  $("message").textContent = d.crash
-    ? "Back on the water · Throttle up"
-    : d.reverse
-      ? "Reverse"
-      : d.boost
-        ? "BOOST"
-        : d.time < until
-          ? hint
-          : "";
+  $("message").textContent = race?.countdown
+    ? "Throttle up"
+    : d.crash
+      ? "Back on the water · Throttle up"
+      : d.reverse
+        ? "Reverse"
+        : d.boost
+          ? "BOOST"
+          : d.time < until
+            ? hint
+            : "";
 }
 function init() {
   const view = new View();
@@ -306,7 +492,7 @@ function init() {
     $("error").hidden = true;
     view.resize();
   });
-  btn("play").disabled = false;
+  btn("quick").disabled = btn("play").disabled = false;
 
   let slow = 0,
     stamp = 0;
@@ -341,7 +527,16 @@ function init() {
           !d.boost &&
           d.speed < 2
         );
-        d.step(1 / 60, steer);
+        if (race) {
+          const before = Math.ceil(race.countdown);
+          race.step(1 / 60, steer);
+          if (before !== Math.ceil(race.countdown) && !muted)
+            motor.beep(race.countdown ? 440 : 880);
+          if (race.player.finish) {
+            results(race);
+            return;
+          }
+        } else d.step(1 / 60, steer);
         accumulator -= 1 / 60;
         if (d.crash === 1.8) clear();
       }
@@ -356,7 +551,17 @@ function init() {
       far,
       rear || keys.has("KeyB") || padLook,
       menu ? now * 0.001 : d.time,
+      race,
+      assist,
     );
+    if (race)
+      display(
+        race,
+        view.camera,
+        showMap,
+        assist,
+        rear || keys.has("KeyB") || padLook,
+      );
   }
   requestAnimationFrame(run);
 }

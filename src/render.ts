@@ -1,5 +1,8 @@
 import * as T from "three";
-import { deepV, landscape } from "./models";
+import { powerboat, dress } from "./hull";
+import { Markers } from "./markers";
+import { Race, count } from "./race";
+import { landscape } from "./models";
 import { Drive } from "./drive";
 import { clamp, wave } from "./lake";
 
@@ -177,13 +180,21 @@ export class View {
   renderer = new T.WebGLRenderer({ antialias: false, alpha: false });
   scene = new T.Scene();
   camera = new T.PerspectiveCamera(52, 1, 0.18, 1200);
-  boat = deepV();
+  probe = new T.WebGLCubeRenderTarget(128, {
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+  });
+  boat = powerboat(this.probe.texture);
   grain = noise();
   wake = new Wake(this.grain);
   target = new T.WebGLRenderTarget(512, 320);
   mirrorCam = new T.PerspectiveCamera();
   water: T.Mesh;
-  markers: T.Mesh;
+  markers = new Markers();
+  fleet = Array.from({ length: 5 }, () => ({
+    mesh: powerboat(this.probe.texture),
+    wake: new Wake(this.grain),
+  }));
   uniforms = {
     grain: { value: this.grain },
     mirror: { value: this.target.texture },
@@ -210,13 +221,13 @@ export class View {
         fragmentShader: skyFrag,
       }),
     );
-    const [land, markers, trees] = landscape();
-    this.markers = markers;
+    const [land, trees] = landscape();
+    for (const f of this.fleet) s.add(f.mesh, f.wake.mesh);
     s.add(
       sky,
       trees,
       land,
-      markers,
+      this.markers.mesh,
       this.boat,
       this.wake.mesh,
       this.wake.spray,
@@ -241,6 +252,26 @@ export class View {
     this.water.frustumCulled = false;
     s.add(this.water);
     this.resize();
+    this.captureLake();
+    this.renderer.domElement.addEventListener("webglcontextrestored", () =>
+      this.captureLake(),
+    );
+  }
+  captureLake() {
+    // Capture the lake once, without racers, and share the small cube across hulls.
+    const cam = new T.CubeCamera(0.2, 1150, this.probe);
+    cam.position.set(0, 1.45, 0);
+    const hidden = [
+      this.boat,
+      this.markers.mesh,
+      this.wake.spray,
+      this.wake.mesh,
+      ...this.fleet.flatMap((f) => [f.mesh, f.wake.mesh]),
+    ];
+    const previous = hidden.map((m) => m.visible);
+    hidden.forEach((m) => (m.visible = false));
+    cam.update(this.renderer, this.scene);
+    hidden.forEach((m, i) => (m.visible = previous[i]));
   }
   resize() {
     const scale = Math.min(
@@ -262,12 +293,15 @@ export class View {
     far: boolean,
     back: boolean,
     t: number,
+    race?: Race,
+    highlight = true,
   ) {
     const { camera: c, boat, water, scene, renderer: r, mirrorCam: m } = this;
     const v = clamp(d.speed / 42),
       pull = v + (d.boost ? 0.4 : 0);
     this.uniforms.t.value = t;
     this.uniforms.hull.value.set(d.x, d.yaw, d.z);
+    dress(boat, d.model, d.color);
     boat.position.set(d.x, menu ? wave(0, 0, t) : d.y, d.z);
     boat.rotation.set(
       menu ? 0.026 * Math.sin(t) : d.pitch,
@@ -276,22 +310,43 @@ export class View {
       "YXZ",
     );
     water.position.set(Math.round(d.x), 0, Math.round(d.z));
-    this.markers.position.y = 0.12 * Math.sin(t * 2);
+    this.markers.update(
+      d.moorings,
+      d.x,
+      d.z,
+      t,
+      race && highlight ? race.player.next % count : -1,
+    );
+    for (let i = 0; i < this.fleet.length; i++) {
+      const f = this.fleet[i],
+        o = race?.boats[i + 1];
+      f.mesh.visible =
+        !!o && !o.finish && Math.hypot(o.x - d.x, o.z - d.z) < 340;
+      f.wake.mesh.visible = false;
+      if (o && f.mesh.visible) {
+        dress(f.mesh, o.model, o.color, true);
+        f.mesh.position.set(o.x, o.y, o.z);
+        f.mesh.rotation.set(o.pitch, -o.yaw, o.bank, "YXZ");
+        if (o.speed > 1) f.wake.update(o);
+      }
+    }
     if (menu) {
       const portrait = c.aspect < 1;
-      const scale = portrait ? 1.37 : Math.max(0.9, 1.7 / c.aspect);
+      const scale =
+        (portrait ? 1.37 : Math.max(0.9, 1.7 / c.aspect)) *
+        (d.model === 2 ? 0.83 : 1);
       c.position.set(
-        -10 * scale,
-        (2.88 + 0.22 * Math.sin(t * 0.5)) * scale,
-        (-8.3 + 0.7 * Math.sin(t * 0.24)) * scale,
+        -10.6 * scale,
+        (3.48 + 0.22 * Math.sin(t * 0.5)) * scale,
+        (-8.8 + 0.7 * Math.sin(t * 0.24)) * scale,
       );
       c.fov = 43;
-      c.lookAt(0, 1.77, 0);
+      c.lookAt(0, 1.94, 0);
       c.setViewOffset(
         innerWidth,
         innerHeight,
         portrait ? 0 : -innerWidth * 0.184,
-        innerHeight * (portrait ? 0.1 : 0.002),
+        innerHeight * (portrait ? 0.07 : innerHeight < 561 ? 0.115 : 0.047),
         innerWidth,
         innerHeight,
       );
@@ -300,9 +355,11 @@ export class View {
     } else {
       c.clearViewOffset();
       if (d.crash > 1.68) this.heading = d.yaw;
+      if (!d.time) this.heading = d.yaw;
       this.heading += (d.yaw - this.heading) * (1 - Math.exp(-dt * 6));
       this.distance +=
-        ((far ? 20 : 12) + pull * 2 - this.distance) * (1 - Math.exp(-dt * 5));
+        ((far ? 20 : d.model === 2 ? 10 : 12) + pull * 2 - this.distance) *
+        (1 - Math.exp(-dt * 5));
       const a = this.heading + (back ? Math.PI : 0),
         x = Math.sin(a),
         z = -Math.cos(a);
@@ -329,6 +386,11 @@ export class View {
       water.visible = true;
     }
     this.wake.spray.visible = this.wake.mesh.visible = !menu && d.speed > 1;
+    this.fleet.forEach(
+      (f, i) =>
+        (f.wake.mesh.visible =
+          f.mesh.visible && !!race && race.boats[i + 1].speed > 1),
+    );
     r.render(scene, c);
   }
 }

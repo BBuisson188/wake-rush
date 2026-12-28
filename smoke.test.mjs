@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 const { id } = JSON.parse(readFileSync("dist/build.json", "utf8"));
 test(
   "drive with two thumbs, pause, reopen offline and repair a missing asset",
-  { timeout: 110000 },
+  { timeout: 200000 },
   async (t) => {
     const server = await preview({
       preview: { host: "127.0.0.1", port: 4173, strictPort: true },
@@ -86,6 +86,17 @@ test(
     await page.waitForTimeout(400);
     assert.equal(await page.textContent("strong"), speed);
     await page.tap("#close");
+    await page.tap("#pauseBtn");
+    await page.getByText("Controls", { exact: true }).tap();
+    await page.getByText(/Swap controls/).tap();
+    await page.tap("#close");
+    await page.tap("#pauseBtn");
+    await page.getByText("Main menu", { exact: true }).tap();
+    await page.tap("#next");
+    assert.equal(await page.textContent("#model"), "Racing Catamaran");
+    await page.tap("#next");
+    await page.tap('[aria-label="Sunflower"]');
+    assert.match(await page.textContent("#spec"), /#41/);
     await page.close();
     await context.setOffline(true);
     const cold = await open();
@@ -94,6 +105,26 @@ test(
       /"far":true/,
     );
     await cold.click("#play");
+    assert.match(await cold.textContent("#spec"), /#41/);
+    assert.ok((await cold.locator("#lever").boundingBox()).x < 140);
+    assert.ok((await cold.locator("#helm").boundingBox()).x > 500);
+    const session = await context.newCDPSession(cold);
+    const swapTouch = (type, ...touchPoints) =>
+      session.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const wheel = { id: 1, x: 860, y: 635 },
+      throttle = { id: 2, x: 68, y: 652 };
+    await swapTouch("touchStart", wheel);
+    await swapTouch("touchStart", wheel, throttle);
+    wheel.x -= 110;
+    throttle.y -= 155;
+    await swapTouch("touchMove", wheel, throttle);
+    await cold.waitForFunction(
+      () =>
+        parseFloat(document.querySelector("#wheel").style.transform.slice(7)) <
+        -20,
+    );
+    await swapTouch("touchEnd");
+    assert.ok(parseInt(await cold.textContent("output")) > 90);
     await cold.keyboard.down("w");
     await cold.waitForFunction(
       () => Number(document.querySelector("strong").textContent) > 2,
@@ -101,6 +132,24 @@ test(
     await cold.keyboard.up("w");
     await cold.keyboard.press("Escape");
     await cold.getByText("Main menu", { exact: true }).click();
+    await cold.waitForSelector("#offline.ready");
+    await cold.tap("#quick");
+    await cold.getByText("Start race", { exact: true }).tap();
+    await cold.waitForSelector("#rank");
+    assert.equal(await cold.textContent("#lap"), "Lap 1/3");
+    assert.equal(await cold.textContent("#rank"), "6/6");
+    assert.ok(await cold.isDisabled("#boost"));
+    await cold.keyboard.down("w");
+    await cold.waitForFunction(
+      () => Number(document.querySelector("#speed strong").textContent) > 1,
+      null,
+      { timeout: 90000 },
+    );
+    await cold.keyboard.up("w");
+    await cold.tap("#boost");
+    await cold.waitForSelector("#boost:disabled");
+    await cold.tap("#pauseBtn");
+    await cold.getByText("Main menu", { exact: true }).tap();
     await cold.waitForSelector("#offline.ready");
     const removed = await cold.evaluate(async () => {
       const cache = await caches.open(

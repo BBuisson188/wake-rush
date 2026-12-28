@@ -57,12 +57,26 @@
         <div id="where">
           <svg><use href="#pin" /></svg>Lake Lanier <i></i> Georgia
         </div>
+        <button class="cta" id="quick" disabled>
+          <svg viewBox="0 0 24 24">
+            <path fill="currentColor" d="M5 3v18l16-9z" />
+          </svg>
+          Quick Race
+        </button>
         <button class="cta" id="play" disabled>
           <svg viewBox="0 0 24 24">
             <path fill="currentColor" d="M5 3v18l16-9z" />
           </svg>
           Free Ride
         </button>
+      </section>
+      <section id="garage" aria-label="Choose boat and paint">
+        <div id="design">
+          <button aria-label="Previous boat" id="prev">‹</button>
+          <div><span id="model"></span><small id="spec"></small></div>
+          <button aria-label="Next boat" id="next">›</button>
+        </div>
+        <div id="swatches"></div>
       </section>
       <footer>
         <button id="offline">Checking offline…</button
@@ -79,6 +93,15 @@
         ><button id="pauseBtn" aria-label="Pause">
           <svg><use href="#pause" /></svg>
         </button>
+      </div>
+      <div id="race" hidden>
+        <div id="timing">
+          <b id="rank"></b><span id="lap"></span><span id="time"></span>
+        </div>
+        <canvas id="map" width="260" height="260"></canvas>
+        <div id="guide"><b id="arrow"></b><span id="range"></span></div>
+        <div id="gate"></div>
+        <div id="countdown"></div>
       </div>
       <div id="message"></div>
       <div id="helm" aria-label="Drag to steer">

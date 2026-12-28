@@ -6,7 +6,7 @@ import {
   distance,
   wrap,
   Moorings,
-  blocked,
+  lanier,
   type Point,
 } from "./lake.ts";
 
@@ -19,7 +19,7 @@ export const clock = (seconds: number) =>
   Math.floor(seconds / 60) +
   ":" +
   ((Math.floor(seconds * 100) % 6000) / 100).toFixed(2).padStart(5, "0");
-export const gateAt = (index: number) => gates[(index + count) % count];
+
 export const depth = (p: Point, g: (typeof gates)[number]) =>
   (p.x - g.x) * g.dx + (p.z - g.z) * g.dz;
 // Interpolate the exact plane crossing. Only the currently required gate is tested.
@@ -43,26 +43,42 @@ export class Racer extends Drive {
   contact = 0;
   lapStart = 0;
   splits: number[] = [];
-  constructor(id: number, moorings: Moorings, level: number, seed: number) {
-    super();
+  constructor(
+    id: number,
+    moorings: Moorings,
+    level: number,
+    seed: number,
+    track = lanier,
+  ) {
+    super(track);
     this.id = id;
     this.racing = true;
     this.moorings = moorings;
     this.x = this.lane = [0, 10, -10, 20, -20, 30][id];
     this.z = [80, 65, 65, 54, 54, 44][id];
+    this.floatAtRest();
     this.safe = { x: this.x, z: this.z };
-    this.boostAt = [0, 4, 10, 5, 3, 11][id] + ((seed + id) % 3) * count;
+    this.boostAt =
+      [0, 4, 10, 5, 3, 11][id] +
+      ((seed + id) % track.laps) * track.gates.length;
     this.pace = [0.61, 0.84, 1][level] * (1 - (id % 4) * 0.034);
   }
+  gateAt(index: number) {
+    const g = this.track.gates;
+    return g[(index + g.length) % g.length];
+  }
   get gate() {
-    return gateAt(this.next);
+    return this.gateAt(this.next);
   }
   get lap() {
-    return Math.min(laps, 1 + Math.floor(Math.max(0, this.next - 1) / count));
+    return Math.min(
+      this.track.laps,
+      1 + Math.floor(Math.max(0, this.next - 1) / this.track.gates.length),
+    );
   }
   get progress() {
     if (!this.next) return -Math.max(0, this.z) / 100;
-    const a = gateAt(this.next - 1),
+    const a = this.gateAt(this.next - 1),
       b = this.gate;
     const along =
       ((this.x - a.x) * (b.x - a.x) + (this.z - a.z) * (b.z - a.z)) /
@@ -79,7 +95,7 @@ export class Racer extends Drive {
   }
   // Rejoin behind the next required gate, never by skipping a checkpoint.
   rejoin(others: Racer[]) {
-    const prev = gateAt(Math.max(0, this.next - 1));
+    const prev = this.gateAt(Math.max(0, this.next - 1));
     const yaw = this.next ? direction(prev, this.gate) : 0;
     for (const offset of [this.lane, 0, 12, -12, 24, -24, 34, -34]) {
       const along = this.next ? 0 : -80;
@@ -88,7 +104,7 @@ export class Racer extends Drive {
         z: prev.z + Math.sin(yaw) * offset - Math.cos(yaw) * along,
       };
       if (
-        blocked(p.x, p.z) ||
+        this.track.blocked(p.x, p.z) ||
         others.some((o) => o !== this && !o.finish && distance(p, o) < 8)
       )
         continue;
@@ -101,7 +117,7 @@ export class Racer extends Drive {
   }
   pilot() {
     const g = this.gate,
-      b = gateAt(this.next + 1);
+      b = this.gateAt(this.next + 1);
     const lead = clamp(1 - distance(this, g) / Math.max(30, this.speed * 1.6));
     const lane = this.lane * 0.73 + Math.sin(this.next * 2 + this.id) * 3;
     const aim = {
@@ -119,6 +135,8 @@ export class Racer extends Drive {
         0.42,
         1,
       );
+    if (this.track.ocean && lead > 0.1 && Math.abs(g.bend) > 0.76)
+      this.power *= 0.84;
     if (this.next === this.boostAt && Math.abs(error) < 0.15) this.fire();
     return turn;
   }
@@ -128,11 +146,11 @@ export class Race {
   countdown = 3;
   elapsed = 0;
   level: number;
-  constructor(level = 1, seed = 0, model = 0, color = 0) {
+  constructor(level = 1, seed = 0, model = 0, color = 0, track = lanier) {
     this.level = level;
-    const moorings = new Moorings();
+    const moorings = new Moorings(track);
     this.boats = names.map((_, id) => {
-      const b = new Racer(id, moorings, level, seed);
+      const b = new Racer(id, moorings, level, seed, track);
       b.model = (model + id) % 3;
       b.color = (color + id) % 6;
       return b;
@@ -153,6 +171,10 @@ export class Race {
       this.countdown = this.countdown <= dt + 1e-8 ? 0 : this.countdown - dt;
       return;
     }
+    const {
+      gates: { length: count },
+      laps,
+    } = this.player.track;
     this.player.moorings.advance(dt);
     for (const boat of this.boats) {
       if (boat.finish) continue;
@@ -188,7 +210,7 @@ export class Race {
         )
           continue;
         const gap = distance(a, b);
-        if (gap < 4.1) {
+        if (gap < 4.1 && Math.abs(a.y - b.y) < 2.2) {
           const side =
             (a.x - b.x) * Math.cos(a.yaw) + (a.z - b.z) * Math.sin(a.yaw) > 0
               ? 1
@@ -200,7 +222,7 @@ export class Race {
           a.speed *= 0.83;
           b.speed *= 0.83;
           a.contact = b.contact = 0.55;
-        } else if (gap < 23) {
+        } else if (gap < 23 && !a.flight && !b.flight) {
           for (const [o, f] of [
             [a, b],
             [b, a],
@@ -214,6 +236,10 @@ export class Race {
   }
 }
 export function guidance(p: Racer) {
+  const {
+    gates: { length: count },
+    laps,
+  } = p.track;
   const g = p.gate;
   const bearing = wrap(direction(p, p.target()) - p.yaw);
   const returnTo =
@@ -228,7 +254,7 @@ export function guidance(p: Racer) {
   let ahead = p.next ? g.length * (1 - (p.progress - p.next)) : distance(p, g);
   let bend = g.bend;
   for (let i = 1; i <= 3 && Math.abs(bend) < 0.29; i++) {
-    const next = gateAt(p.next + i);
+    const next = p.gateAt(p.next + i);
     ahead += next.length;
     bend = next.bend;
   }

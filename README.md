@@ -26,3 +26,13 @@ Simulation runs at 60 fixed steps per second. Three.js renders procedural geomet
 Use the title screen arrows and swatches to preview three boats in six colors. Each combination has a fixed number. The question mark and pause menu both open Controls. Swap controls moves steering and the entire throttle cluster. Selection, steering, camera, assistance and sound settings persist on this device.
 
 In Quick Race, select Easy, Normal or Hard. Push up the throttle during the countdown. Cross the start line and complete three laps of the 3.07 km course, passing the highlighted gates in order. Keep odd green C markers to port and even red C markers to starboard. A missed gate needs a forward crossing. Use Pause → Return to course to recover at the previous gate at idle. One five-second boost is available per race. Best laps and finish times are saved per hull and difficulty.
+
+## Cabo San Lucas
+
+Select Cabo San Lucas at the top of the title screen, then Free Ride to try the waves. Run straight toward the arch at full throttle for the first jump. Ease off before a turn and line up before a crest. Steering is weaker in the air and a hard landing costs speed. Quick Race runs two 3.28 km laps through 15 gates per lap. Keep the yellow buoys on your left and orange on your right.
+
+The simulator and shader both use the swell parameters in `src/ocean.ts`. The automated tests drive all three boats around the circuit, measure clearance and landing behavior, and verify that the route stays clear of rock. Browser checks cover switching between courses and restarting offline. These checks do not measure frame rates on a physical iPad.
+
+## Updates
+
+While connected, tap **Check for updates** on the title screen. Downloads are verified before switching builds. A running race or ride continues until you return to the menu. On versions before 0.3, tap the offline status to request a check. Verify the running build in the lower right and wait for **Offline Ready** before disconnecting.

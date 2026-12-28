@@ -45,6 +45,10 @@
       </symbol>
     </svg>
     <main id="home">
+      <nav id="courses" aria-label="Course">
+        <button id="lanier">Lake Lanier</button
+        ><button id="cabo">Cabo San Lucas</button>
+      </nav>
       <div id="tools">
         <button id="audio" aria-label="Toggle sound">
           <svg><use href="#sound" /></svg></button
@@ -55,7 +59,7 @@
       <section id="brand">
         <h1>WAKE<br /><span>RUSH</span></h1>
         <div id="where">
-          <svg><use href="#pin" /></svg>Lake Lanier <i></i> Georgia
+          <svg><use href="#pin" /></svg><span id="location"></span>
         </div>
         <button class="cta" id="quick" disabled>
           <svg viewBox="0 0 24 24">
@@ -80,6 +84,7 @@
       </section>
       <footer>
         <button id="offline">Checking offline…</button
+        ><button id="update">Check for updates</button
         ><button id="version">What's new</button>
       </footer>
     </main>

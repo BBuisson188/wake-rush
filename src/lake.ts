@@ -1,3 +1,4 @@
+import { ocean, reef } from "./ocean.ts";
 // Elliptic wooded islands. Each course owns its gate geometry and marker style.
 export const islands = [
   [145, -192, 76, 108],
@@ -31,7 +32,7 @@ export const direction = (a: Point, b: Point) =>
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const distance = (a: Point, b: Point) =>
   Math.hypot(a.x - b.x, a.z - b.z);
-const path = [
+const lanierPath = [
   [0, 0],
   [0, -182],
   [-16, -358],
@@ -47,37 +48,85 @@ const path = [
   [-176, 417],
   [-225, 233],
   [-83, 141],
-].map(([x, z]) => ({ x, z }));
-export const gates = path.map((p, i) => {
-  const prev = path[(i + path.length - 1) % path.length],
-    next = path[(i + 1) % path.length];
-  const angle = direction(prev, p),
-    bend = wrap(direction(p, next) - angle);
-  const yaw = i === 0 ? 0 : angle + bend / 2;
-  return {
-    ...p,
-    yaw,
-    bend,
-    dx: Math.sin(yaw),
-    dz: -Math.cos(yaw),
-    width: 46,
-    length: distance(prev, p),
-  };
-});
-export const lapLength = gates.reduce((total, g) => total + g.length, 0);
-export const buoys = gates.flatMap((g) =>
-  [-1, 1].map((side) => [
-    g.x - side * g.width * g.dz,
-    g.z + side * g.width * g.dx,
-  ]),
-);
+];
+function circuit(points: number[][], width: number) {
+  const path = points.map(([x, z]) => ({ x, z }));
+  const gates = path.map((p, i) => {
+    const prev = path[(i + path.length - 1) % path.length],
+      next = path[(i + 1) % path.length];
+    const angle = direction(prev, p),
+      bend = wrap(direction(p, next) - angle);
+    const yaw = i === 0 ? 0 : angle + bend / 2;
+    return {
+      ...p,
+      yaw,
+      bend,
+      dx: Math.sin(yaw),
+      dz: -Math.cos(yaw),
+      width,
+      length: distance(prev, p),
+    };
+  });
+  const lapLength = gates.reduce((total, g) => total + g.length, 0);
+  const buoys = gates.flatMap((g) =>
+    [-1, 1].map((side) => [
+      g.x - side * g.width * g.dz,
+      g.z + side * g.width * g.dx,
+    ]),
+  );
+  return { gates, lapLength, buoys };
+}
+export const lanier = {
+  ...circuit(lanierPath, 46),
+  name: "Lake Lanier",
+  region: "Georgia",
+  id: "lanier",
+  laps: 3,
+  wave,
+  blocked,
+  ocean: false,
+};
+export const { gates, buoys, lapLength } = lanier;
+export const cabo = {
+  ...circuit(
+    [
+      [0, 0],
+      [0, -244],
+      [35, -455],
+      [220, -597],
+      [437, -497],
+      [533, -283],
+      [500, -39],
+      [395, 176],
+      [296, 376],
+      [82, 480],
+      [-155, 467],
+      [-341, 391],
+      [-461, 268],
+      [-308, 224],
+      [-132, 172],
+    ],
+    55,
+  ),
+  name: "Cabo San Lucas",
+  region: "Mexico",
+  id: "cabo",
+  laps: 2,
+  wave: ocean,
+  blocked: reef,
+  ocean: true,
+};
+export type Track = typeof lanier;
 export const markerStyle = {
   letter: "C",
   port: "#008d54",
   starboard: "#ef2638",
 };
 export class Moorings {
-  swings = buoys.map(() => ({ t: 0, x: 0, z: 0 }));
+  swings;
+  constructor(track = lanier) {
+    this.swings = track.buoys.map(() => ({ t: 0, x: 0, z: 0 }));
+  }
   advance(dt: number) {
     for (const s of this.swings) s.t = Math.max(0, s.t - dt);
   }

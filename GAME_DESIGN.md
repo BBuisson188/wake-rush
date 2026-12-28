@@ -148,3 +148,9 @@ Sound is crucial: distinct engine tones with throttle/RPM and speed response; re
 
 - Three 3.07 km laps with 15 pairs of numbered C daymarks. Each location will have its own marker design. Lanier uses green odd numbers to port, red even numbers to starboard, and a damped swing on contact. Impacts slow and deflect the hull.
 - Each of the three hulls has six paint options with a unique number per hull and paint combination. Every grid uses six different colors. Both Free Ride and Quick Race support swapping the steering and throttle sides.
+
+## Cabo San Lucas implementation decisions · 0.3
+
+- Free Ride and Quick Race share a course selector. Cabo opens first on upgrade. Subsequent launches restore the last course. Records are independent per course, boat and difficulty.
+- Two 3.28 km laps pass through a wide arch on the first straight. Fifteen gates use large, floating yellow port and orange starboard buoys. The route gives the full field room to jump and land between the pillars.
+- Three intersecting Pacific swells drive the visible mesh, buoy heights and boat motion. The hull follows the moving surface at low speed. At speed it can carry its upward velocity over a crest. Gravity brings it down, and impact speed relative to the water controls splash and speed loss. A jumping boat loses turning authority and can clear another hull. Lake Lanier retains its calm-water handling.

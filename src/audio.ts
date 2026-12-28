@@ -3,6 +3,7 @@ export class Motor {
   ctx?: AudioContext;
   gain?: GainNode;
   wind?: GainNode;
+  foam?: AudioBuffer;
   voices: OscillatorNode[] = [];
   start() {
     if (!window.AudioContext) return;
@@ -25,6 +26,7 @@ export class Motor {
         const wind = (this.wind = ctx.createGain());
         wind.connect(out);
         const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+        this.foam = buffer;
         const samples = buffer.getChannelData(0);
         for (let i = 0; i < samples.length; i++)
           samples[i] = Math.random() * 2 - 1;
@@ -39,6 +41,24 @@ export class Motor {
       this.ctx = undefined;
       this.voices = [];
     }
+  }
+  splash(force: number) {
+    if (!this.ctx || !this.foam) return;
+    const ctx = this.ctx,
+      noise = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      gain = ctx.createGain();
+    const t = ctx.currentTime;
+    noise.buffer = this.foam;
+    filter.frequency.setValueAtTime(2500, t);
+    filter.frequency.exponentialRampToValueAtTime(270, t + 0.32);
+    gain.gain.setValueAtTime(0.16 * force, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.39);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start();
+    noise.stop(t + 0.4);
   }
   beep(hz: number, length = 0.17) {
     const ctx = this.ctx;

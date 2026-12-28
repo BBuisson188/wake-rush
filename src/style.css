@@ -683,3 +683,67 @@ dialog .cta {
     top: 25%;
   }
 }
+#courses {
+  position: absolute;
+  left: var(--left);
+  top: var(--edge);
+  display: flex;
+  border-radius: 30px;
+  padding: 4px;
+  background: #031e34bf;
+  border: 1px solid #ffffff55;
+}
+#courses button {
+  height: 40px;
+  width: auto;
+  padding: 0 20px;
+  border-radius: 24px;
+  border: none;
+  background: transparent;
+  font-size: clamp(11px, 1.7vh, 16px);
+}
+#courses button[aria-pressed="true"] {
+  background: #fff8ed;
+  color: #082537;
+}
+#update {
+  border-radius: 30px;
+  border: 1px solid #ffffff63;
+  padding: 0 16px;
+  background: #06203899;
+}
+@media (max-height: 540px) {
+  #courses {
+    top: 8px;
+    padding: 2px;
+  }
+  #courses button {
+    height: 33px;
+    padding: 0 12px;
+  }
+  #brand {
+    top: 48%;
+  }
+  footer button {
+    height: 30px;
+  }
+}
+@media (orientation: portrait) {
+  #brand {
+    top: 30%;
+  }
+  #courses button {
+    padding: 0 9px;
+  }
+  footer {
+    flex-wrap: wrap;
+    justify-content: space-around;
+  }
+  footer button {
+    font-size: 10px;
+    padding: 0 4px;
+  }
+  #update {
+    padding: 0 6px;
+  }
+}

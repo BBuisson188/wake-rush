@@ -2,6 +2,9 @@
 
 Record each meaningful deployed game change here, with the actual build ID and concise user-facing release notes. Generate the in-game What's New from the same source where practical. Do not label a change deployed until the release has actually succeeded.
 
+## 0.3 — Cabo San Lucas
+Try Free Ride at full throttle toward the arch. Launch off Pacific swells, ease off before turns and watch for spray on landing. Race five rivals over two 3.28 km laps with yellow buoys on your left and orange on your right. Switch courses or check for updates on the title screen.
+
 ## 0.2 — Lake Lanier Quick Race
 Race five rivals over three 3.07 km laps. Choose a Deep-V, Racing Catamaran or Sprint Racer and one of six colors. Pass the numbered C markers with green on the left and red on the right. Bumps deflect your boat and rock the marker. Open Controls to swap sides.
 

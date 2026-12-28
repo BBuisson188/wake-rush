@@ -47,6 +47,12 @@ test(
       return p;
     }
     const page = await open();
+    await page.tap("#update");
+    await page.getByText("Up to date", { exact: true }).waitFor();
+    await page.tap("#lanier");
+    await page.tap("#quick");
+    assert.match(await page.textContent("#panel"), /3 laps/);
+    await page.tap("#close");
     await page.tap("#play");
     const cdp = await context.newCDPSession(page);
     const left = { id: 1, x: 130, y: 650 },
@@ -97,6 +103,8 @@ test(
     await page.tap("#next");
     await page.tap('[aria-label="Sunflower"]');
     assert.match(await page.textContent("#spec"), /#41/);
+    await page.tap("#cabo");
+    assert.match(await page.textContent("#location"), /Pacific swells/);
     await page.close();
     await context.setOffline(true);
     const cold = await open();
@@ -104,6 +112,9 @@ test(
       await cold.evaluate(() => localStorage.getItem("wr.v1")),
       /"far":true/,
     );
+    assert.equal(await cold.getAttribute("#cabo", "aria-pressed"), "true");
+    await cold.tap("#update");
+    assert.equal(await cold.textContent("#update"), "Connect to update");
     await cold.click("#play");
     assert.match(await cold.textContent("#spec"), /#41/);
     assert.ok((await cold.locator("#lever").boundingBox()).x < 140);
@@ -136,7 +147,7 @@ test(
     await cold.tap("#quick");
     await cold.getByText("Start race", { exact: true }).tap();
     await cold.waitForSelector("#rank");
-    assert.equal(await cold.textContent("#lap"), "Lap 1/3");
+    assert.equal(await cold.textContent("#lap"), "Lap 1/2");
     assert.equal(await cold.textContent("#rank"), "6/6");
     assert.ok(await cold.isDisabled("#boost"));
     await cold.keyboard.down("w");

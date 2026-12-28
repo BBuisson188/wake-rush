@@ -1,3 +1,4 @@
+import { lanier, cabo } from "./lake";
 import { designs, palette, paints, numberFor } from "./fleet";
 import { Race, levels, clock, names } from "./race";
 import { display } from "./raceHud";
@@ -13,7 +14,8 @@ const $ = (id: string) => document.getElementById(id)!;
 const btn = (id: string) => $(id) as HTMLButtonElement;
 const panel = $("panel") as HTMLDialogElement;
 const motor = new Motor();
-let d = new Drive(),
+let track = cabo;
+let d = new Drive(track),
   menu = true,
   far = false,
   rear = false,
@@ -54,6 +56,7 @@ function save() {
     localStorage.setItem(
       "wr.v1",
       JSON.stringify({
+        course: track.id,
         muted,
         far,
         sensitivity,
@@ -70,6 +73,7 @@ function save() {
 try {
   const prefs = JSON.parse(localStorage.getItem("wr.v1") || "{}");
   muted = !!prefs.muted;
+  if (prefs.course === "lanier") track = lanier;
   if (designs[prefs.model] && Number.isInteger(prefs.model))
     model = prefs.model;
   if (palette[prefs.color] && Number.isInteger(prefs.color))
@@ -119,7 +123,17 @@ $("prev").onclick = () => {
   model = (model + 2) % 3;
   garage();
 };
-garage();
+function choose(course: typeof cabo) {
+  track = course;
+  d = new Drive(track);
+  for (const c of [lanier, cabo])
+    $(c.id).setAttribute("aria-pressed", String(c === track));
+  $("location").textContent =
+    track.region + "  /  " + (track.ocean ? "Pacific swells" : "Calm water");
+  garage();
+}
+for (const c of [lanier, cabo]) $(c.id).onclick = () => choose(c);
+choose(track);
 function sound() {
   $("audio")
     .querySelector("use")!
@@ -195,15 +209,15 @@ function controls() {
   );
 }
 $("helpBtn").onclick = controls;
-$("version").textContent = "v0.2 · " + BUILD + "  ›";
+$("version").textContent = "v0.3 · " + BUILD + "  ›";
 $("version").onclick = () => dialog("What's new", NOTES + "\n\nBuild " + BUILD);
-const check = offline($("offline"), () => menu);
+const check = offline($("offline"), btn("update"), () => menu);
 function launch(home = false, quick = false) {
   clear();
   race = quick
-    ? new Race(level, Math.floor(Math.random() * 3), model, color)
+    ? new Race(level, Math.floor(Math.random() * 3), model, color, track)
     : undefined;
-  d = race?.player ?? new Drive();
+  d = race?.player ?? new Drive(track);
   d.model = model;
   d.color = color;
   $("hud").classList.toggle("racing", quick);
@@ -230,11 +244,15 @@ function launch(home = false, quick = false) {
 }
 function setupRace() {
   dialog(
-    "Lake Lanier",
+    track.name,
     designs[model].name +
       "   #" +
       numberFor(model, color) +
-      "\n3 laps  ·  3.07 km each  ·  6 boats\nPass between the marked pairs in order. Green on your left, red on your right. Set your throttle before GO. One boost for the whole race.",
+      `\n${track.laps} laps  ·  ${(track.lapLength / 1000).toFixed(2)} km each  ·  6 boats\n` +
+      (track.ocean
+        ? "Keep yellow to your left and orange to your right. Launch off crests at speed. Ease off before turns."
+        : "Pass between the marked pairs in order. Green on your left, red on your right.") +
+      " Set your throttle before GO. One boost for the whole race.",
     {
       ["Difficulty · " + levels[level]]: () => {
         level = (level + 1) % 3;
@@ -249,7 +267,7 @@ $("quick").onclick = setupRace;
 function results(r: Race) {
   const p = r.player,
     rank = r.standings().indexOf(p) + 1;
-  const key = "wr.lanier.3." + model + "." + level;
+  const key = "wr." + track.id + "." + track.laps + "." + model + "." + level;
   let best = p.finish,
     lap = Math.min(...p.splits);
   try {
@@ -298,7 +316,8 @@ function pause() {
 function pauseMenu() {
   dialog(
     "Paused",
-    "Lake Lanier   /   " +
+    track.name +
+      "   /   " +
       (race ? "Quick Race · " + levels[level] : "Free Ride"),
     {
       [race ? "Restart race" : "Restart ride"]: () => launch(false, !!race),
@@ -466,15 +485,17 @@ function hud() {
   btn("reverse").disabled = !!(d.power || d.boost || d.speed > 2);
   $("message").textContent = race?.countdown
     ? "Throttle up"
-    : d.crash
-      ? "Back on the water · Throttle up"
-      : d.reverse
-        ? "Reverse"
-        : d.boost
-          ? "BOOST"
-          : d.time < until
-            ? hint
-            : "";
+    : track.ocean && Math.hypot(d.x, d.z) > 765
+      ? "Turn back · Course boundary"
+      : d.crash
+        ? "Back on the water · Throttle up"
+        : d.reverse
+          ? "Reverse"
+          : d.boost
+            ? "BOOST"
+            : d.time < until
+              ? hint
+              : "";
 }
 function init() {
   const view = new View();
@@ -539,10 +560,15 @@ function init() {
         } else d.step(1 / 60, steer);
         accumulator -= 1 / 60;
         if (d.crash === 1.8) clear();
+        if (!muted && d.splash === 0.5) motor.splash(d.impact);
       }
       if (d.power && hint.startsWith("Slide")) until = 0;
       hud();
-      motor.tick(!muted, Math.abs(d.speed) / 42, d.boost ? 1.45 : d.power);
+      motor.tick(
+        !muted,
+        Math.abs(d.speed) / 42,
+        d.flight > 0.08 ? 1.65 : d.boost ? 1.45 : d.power,
+      );
     }
     view.draw(
       d,

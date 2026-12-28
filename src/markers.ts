@@ -1,5 +1,5 @@
 import * as T from "three";
-import { buoys, markerStyle, Moorings, wave } from "./lake";
+import { markerStyle, Moorings, type Track } from "./lake";
 
 // Each post has a row in a single atlas, repeated around the post so it
 // remains readable from either approach. Animate pivots without extra draws.
@@ -7,22 +7,40 @@ export class Markers {
   mesh: T.InstancedMesh;
   focus = { value: -1 };
   pivot = new T.Object3D();
-  constructor(style = markerStyle) {
+  track: Track;
+  constructor(track: Track) {
+    this.track = track;
+    const { buoys, ocean } = track;
+    const style = ocean
+      ? { letter: "B", port: "#fbb60d", starboard: "#ee4709" }
+      : markerStyle;
     const canvas = document.createElement("canvas");
     canvas.width = 192;
     canvas.height = 256 * buoys.length;
     const c = canvas.getContext("2d")!;
-    const profile = [
-      [-0.65, 0.84],
-      [0.21, 1.08],
-      [0.48, 1.08],
-      [0.63, 0.28],
-      [1.65, 0.25],
-      [1.68, 0.85],
-      [5.86, 0.85],
-      [5.96, 0.8],
-      [5.96, 0],
-    ];
+    const profile = ocean
+      ? [
+          [-1.8, 1.4],
+          [0.45, 2.1],
+          [0.74, 2.15],
+          [0.93, 1.96],
+          [1.24, 1.82],
+          [1.5, 1.79],
+          [6.6, 1.06],
+          [7.2, 0.76],
+          [7.3, 0],
+        ]
+      : [
+          [-0.65, 0.84],
+          [0.21, 1.08],
+          [0.48, 1.08],
+          [0.63, 0.28],
+          [1.65, 0.25],
+          [1.68, 0.85],
+          [5.86, 0.85],
+          [5.96, 0.8],
+          [5.96, 0],
+        ];
     const geo = new T.LatheGeometry(
       profile.map(([y, w]) => new T.Vector2(w, y)),
       24,
@@ -48,11 +66,15 @@ export class Markers {
       c.fillRect(0, 19, 192, 7);
       c.fillRect(0, 199, 192, 8);
       c.fillRect(0, 242, 192, 5);
+      if (ocean) {
+        c.fillStyle = "#061f34";
+        c.fillRect(0, 154, 192, 14);
+      }
       c.textAlign = "center";
       c.font = "900 97px Arial";
       c.fillText(String(i + 1), 96, 115, 122);
       c.font = "900 73px Arial";
-      c.fillText(style.letter, 96, 184);
+      if (!ocean) c.fillText(style.letter, 96, 184);
       c.restore();
     });
     const map = new T.CanvasTexture(canvas);
@@ -79,6 +101,7 @@ export class Markers {
     this.mesh.frustumCulled = false;
   }
   update(m: Moorings, px: number, pz: number, t: number, focus: number) {
+    const { buoys, wave } = this.track;
     this.focus.value = focus;
     buoys.forEach(([x, z], i) => {
       const s = m.swings[i],

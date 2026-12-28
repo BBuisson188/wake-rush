@@ -15,6 +15,7 @@ async function valid(response, hash) {
     ).join("") === hash
   );
 }
+let watcher;
 async function verify(client) {
   const cache = await caches.open(name);
   let count = 0;
@@ -30,10 +31,9 @@ async function verify(client) {
           throw Error("Cache write failed");
       }
       count++;
-      client?.postMessage({
-        id,
-        progress: Math.floor((count * 100) / entries.length),
-      });
+      const progress = Math.floor((count * 100) / entries.length);
+      if (client) client.postMessage({ id, progress });
+      else watcher?.postMessage({ download: progress });
     }),
   );
   if (results.some((r) => r.status === "rejected"))
@@ -50,6 +50,7 @@ self.onactivate = (e) =>
     })(),
   );
 self.onmessage = (e) => {
+  if (e.data === "watch") watcher = e.source;
   if (e.data === "activate") e.waitUntil(self.skipWaiting());
   if (e.data === "verify")
     e.waitUntil(

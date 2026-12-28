@@ -1,7 +1,7 @@
 import { palette } from "./fleet";
 import { Vector3, type Camera } from "three";
-import { gates, distance, clamp } from "./lake";
-import { Race, count, laps, clock, guidance } from "./race";
+import { distance, clamp } from "./lake";
+import { Race, clock, guidance } from "./race";
 
 const $ = (id: string) => document.getElementById(id)!;
 const map = $("map") as HTMLCanvasElement;
@@ -13,7 +13,11 @@ function mini(race: Race) {
   last = race.elapsed;
   ctx.clearRect(0, 0, 260, 260);
   ctx.save();
-  ctx.translate(96, 130);
+  const { gates } = race.player.track;
+  ctx.translate(
+    race.player.track.ocean ? 121 : 96,
+    race.player.track.ocean ? 140 : 130,
+  );
   ctx.scale(0.198, 0.198);
   ctx.lineWidth = 18;
   ctx.strokeStyle = "#e5f8ffba";
@@ -35,7 +39,11 @@ function mini(race: Race) {
     ctx.fill();
   }
   ctx.translate(
-    clamp(race.player.x, -417, 755),
+    clamp(
+      race.player.x,
+      race.player.track.ocean ? -540 : -417,
+      race.player.track.ocean ? 620 : 755,
+    ),
     clamp(race.player.z, -590, 590),
   );
   ctx.rotate(race.player.yaw);
@@ -60,6 +68,10 @@ export function display(
   back: boolean,
 ) {
   const p = r.player;
+  const {
+    laps,
+    gates: { length: count },
+  } = p.track;
   $("rank").textContent = r.standings().indexOf(p) + 1 + "/6";
   $("lap").textContent = "Lap " + p.lap + "/" + laps;
   $("time").textContent = clock(r.elapsed);
@@ -75,7 +87,13 @@ export function display(
   }
   const gate = p.gate;
   const label = $("gate");
-  point.set(gate.x, 6, gate.z).project(camera);
+  point
+    .set(
+      gate.x,
+      p.track.ocean ? 8 + p.track.wave(gate.x, gate.z, p.time) : 6,
+      gate.z,
+    )
+    .project(camera);
   label.hidden =
     !assist ||
     back ||

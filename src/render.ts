@@ -1,10 +1,12 @@
 import * as T from "three";
 import { powerboat, dress } from "./hull";
 import { Markers } from "./markers";
-import { Race, count } from "./race";
+import { Race } from "./race";
 import { landscape } from "./models";
 import { Drive } from "./drive";
-import { clamp, wave } from "./lake";
+import { clamp, cabo, lanier } from "./lake";
+import { swells } from "./ocean";
+import { headlands } from "./headlands";
 
 // Periodic noise atlas: three independent channels for water normals and cloud cover.
 function noise() {
@@ -34,18 +36,34 @@ void main(){
 }`;
 const waterVert = `
 uniform float t;
+uniform bool sea;
+varying vec2 slope;
 varying vec3 wp;
 varying vec4 clip;
 void main(){
  wp=(modelMatrix*vec4(position,1.)).xyz;
  float x=wp.x,z=wp.z;
- wp.y=(.13*sin(.31*x+.42*z+2.*t)+.075*sin(.53*x-.71*z+2.6*t)+.045*cos(1.2*x+.77*z-3.*t))*(1.-smoothstep(24.,72.,distance(wp.xz,cameraPosition.xz)));
+ slope=vec2(0.);
+ if(sea){
+   float h=0.;float a;
+   ${swells
+     .map(
+       ([amp, kx, kz, w, phase]) => `
+   a=${kx}*x+${kz}*z+${w}*t+${phase};
+   h+=${amp}*sin(a);slope+=${amp}*cos(a)*vec2(${kx},${kz});`,
+     )
+     .join("\n")}
+   float fade=1.-smoothstep(175.,550.,distance(wp.xz,cameraPosition.xz));
+   wp.y=h*fade;slope*=fade;
+ }else wp.y=(.13*sin(.31*x+.42*z+2.*t)+.075*sin(.53*x-.71*z+2.6*t)+.045*cos(1.2*x+.77*z-3.*t))*(1.-smoothstep(24.,72.,distance(wp.xz,cameraPosition.xz)));
  gl_Position=clip=projectionMatrix*viewMatrix*vec4(wp,1.);
 }`;
 const waterFrag = `
 uniform sampler2D grain,mirror;
 uniform float t;
 uniform vec3 hull;
+uniform bool sea;
+varying vec2 slope;
 varying vec3 wp;
 varying vec4 clip;
 void main(){
@@ -55,16 +73,25 @@ void main(){
  n+=.55*(texture2D(grain,p*vec2(.019,.041)-t*.004).gb-.5);
  n+=.29*(texture2D(grain,p*vec2(.05,.1)+t*.007).br-.5);
  n+=.19*(1.-smoothstep(45.,140.,clip.w))*cos(vec2(.31*p.x+.42*p.y,.53*p.x-.71*p.y)+2.*t);
- vec3 N=normalize(vec3(n.x*.26,1.,n.y*.28));
+ vec3 N=normalize(vec3(n.x*.26-slope.x,1.,n.y*.28-slope.y));
  float fres=pow(1.-clamp(dot(N,eye),0.,1.),3.);
  vec2 uv=clip.xy/clip.w*vec2(.5,-.5)+.5;
- vec3 ref=texture2D(mirror,uv+n*vec2(.038,.13)).rgb;
+ vec3 ref=texture2D(mirror,uv+n*vec2(.038,.13)-slope*.24).rgb;
  vec3 c=mix(vec3(.012,.29,.36),vec3(.055,.56,.58),.44+n.x*.45+n.y*.24);
+ if(sea){
+   float face=clamp(.28+.1*wp.y+.24*n.y+1.4*dot(slope,vec2(.62,.78)),0.,1.);
+   c=mix(vec3(.008,.125,.315),vec3(.015,.61,.74),face);
+ }
  c=mix(c,ref,.16+.80*fres);
  vec3 r=reflect(-eye,N);
  float spec=max(0.,dot(r,normalize(vec3(-.55,.43,-.75))));
  c+=vec3(1.,.96,.8)*(pow(spec,38.)*.3+pow(spec,270.)*2.);
  c+=smoothstep(.65,.84,n.y)*.35;
+ if(sea){
+   float foam=texture2D(grain,p*.005+t*.003).b*.55+texture2D(grain,p*.022-t*.009).r*.45;
+   float crest=smoothstep(2.6,3.35,wp.y+foam*1.85);
+   c=mix(c,vec3(.84,.965,1.),crest*smoothstep(.36,.74,foam));
+ }
  vec2 delta=p-hull.xz;
  float s=sin(hull.y), co=cos(hull.y);
  vec2 q=vec2(delta.x*co+delta.y*s,delta.y*co-delta.x*s);
@@ -130,18 +157,22 @@ class Wake {
       h.z = d.z;
       h.yaw = d.yaw;
       h.t = d.time;
-      h.v = clamp(d.speed / 17);
+      h.v = d.flight > 0.06 ? 0 : clamp(d.speed / 17);
       this.history.unshift(h);
     }
     // Ballistic spray fans out on the outside of a bank.
-    const power = clamp(d.speed / 36);
+    const burst = d.impact * d.splash * 2;
+    const power = clamp(d.speed / 36) * (d.flight > 0.06 ? 0 : 1) + burst * 2;
     for (let i = 0; i < this.sprayPos.count; i++) {
       const side = i % 2 ? 1 : -1;
       const age = (d.time * 2.8 + i * 0.618) % 1;
       const height =
         power * (1 + Math.sin(i * 34) * 0.52 - d.steer * side * 0.47);
       const x = side * (1.18 + age * height * 2.6);
-      const z = 1.1 + Math.cos(i * 15) + age * d.speed * 0.25;
+      const z =
+        1.1 +
+        Math.cos(i * 15) * (1 + burst * 3) +
+        age * d.speed * (0.25 - 0.15 * burst);
       const y = 0.16 + age * (height * 3.3 - age * 4.5);
       const sn = Math.sin(d.yaw),
         cs = Math.cos(d.yaw);
@@ -165,7 +196,7 @@ class Wake {
             : age * 2 * h.v);
         const x = h.x + cos * w - sin * 2.1,
           z = h.z + sin * w + cos * 2.1;
-        this.pos.setXYZ(i * 4 + j, x, wave(x, z, d.time) + 0.13, z);
+        this.pos.setXYZ(i * 4 + j, x, d.track.wave(x, z, d.time) + 0.13, z);
         this.life.setX(
           i * 4 + j,
           h.v * clamp(1 - age * 0.39) * (j % 2 ? 1 : 0.65),
@@ -190,7 +221,12 @@ export class View {
   target = new T.WebGLRenderTarget(512, 320);
   mirrorCam = new T.PerspectiveCamera();
   water: T.Mesh;
-  markers = new Markers();
+  markers = new Markers(lanier);
+  oceanMarkers = new Markers(cabo);
+  coast = headlands(this.grain);
+  lake = landscape();
+  captured = false;
+  lift = 0;
   fleet = Array.from({ length: 5 }, () => ({
     mesh: powerboat(this.probe.texture),
     wake: new Wake(this.grain),
@@ -200,6 +236,7 @@ export class View {
     mirror: { value: this.target.texture },
     hull: { value: new T.Vector3() },
     t: { value: 0 },
+    sea: { value: false },
   };
   heading = 0;
   distance = 0;
@@ -221,10 +258,13 @@ export class View {
         fragmentShader: skyFrag,
       }),
     );
-    const [land, trees] = landscape();
+    const [land, trees] = this.lake;
+    this.coast.visible = this.oceanMarkers.mesh.visible = false;
     for (const f of this.fleet) s.add(f.mesh, f.wake.mesh);
     s.add(
       sky,
+      this.coast,
+      this.oceanMarkers.mesh,
       trees,
       land,
       this.markers.mesh,
@@ -238,7 +278,7 @@ export class View {
     // Distribute vertices densely near the boat and thin them out toward shore.
     const g = new T.PlaneGeometry(2, 2, 124, 124).rotateX(-Math.PI / 2);
     const pos = g.attributes.position,
-      stretch = (x: number) => x * 30 + 1050 * x ** 7;
+      stretch = (x: number) => x * 42 + 160 * x ** 3 + 900 * x ** 9;
     for (let i = 0; i < pos.count; i++)
       pos.setXYZ(i, stretch(pos.getX(i)), 0, stretch(pos.getZ(i)));
     this.water = new T.Mesh(
@@ -252,18 +292,19 @@ export class View {
     this.water.frustumCulled = false;
     s.add(this.water);
     this.resize();
-    this.captureLake();
+
     this.renderer.domElement.addEventListener("webglcontextrestored", () =>
-      this.captureLake(),
+      this.captureCoast(),
     );
   }
-  captureLake() {
-    // Capture the lake once, without racers, and share the small cube across hulls.
+  captureCoast() {
+    // Capture the surroundings once per course, without racers, and share the small cube across hulls.
     const cam = new T.CubeCamera(0.2, 1150, this.probe);
-    cam.position.set(0, 1.45, 0);
+    cam.position.set(0, this.uniforms.sea.value ? 4.3 : 1.45, 0);
     const hidden = [
       this.boat,
       this.markers.mesh,
+      this.oceanMarkers.mesh,
       this.wake.spray,
       this.wake.mesh,
       ...this.fleet.flatMap((f) => [f.mesh, f.wake.mesh]),
@@ -299,23 +340,59 @@ export class View {
     const { camera: c, boat, water, scene, renderer: r, mirrorCam: m } = this;
     const v = clamp(d.speed / 42),
       pull = v + (d.boost ? 0.4 : 0);
-    this.uniforms.t.value = t;
-    this.uniforms.hull.value.set(d.x, d.yaw, d.z);
+    const sea = d.track.ocean;
+    if (!this.captured || sea !== this.uniforms.sea.value) {
+      this.captured = true;
+      this.uniforms.sea.value = sea;
+      this.coast.visible = sea;
+      this.lake.forEach((m) => (m.visible = !sea));
+      this.captureCoast();
+      this.frame = 0;
+    }
+    const markers = sea ? this.oceanMarkers : this.markers;
+    this.markers.mesh.visible = !sea && !menu;
+    this.oceanMarkers.mesh.visible = sea && !menu;
+    const time = menu && sea ? t * 0.31 : t;
+    this.uniforms.t.value = time;
+    const turn = menu && sea ? -2.14 : d.yaw;
+    const displayZ = menu && sea ? 160 : d.z;
+    this.uniforms.hull.value.set(d.x, turn, displayZ);
     dress(boat, d.model, d.color);
-    boat.position.set(d.x, menu ? wave(0, 0, t) : d.y, d.z);
+    boat.position.set(
+      d.x,
+      menu ? d.track.wave(0, displayZ, time) : d.y,
+      displayZ,
+    );
+    // In the garage the boat is turned across the moving waves.
+    const previewPitch =
+      menu && sea
+        ? Math.atan(
+            (d.track.wave(
+              3 * Math.sin(turn),
+              displayZ - 3 * Math.cos(turn),
+              time,
+            ) -
+              d.track.wave(
+                -3 * Math.sin(turn),
+                displayZ + 3 * Math.cos(turn),
+                time,
+              )) /
+              6,
+          )
+        : 0;
     boat.rotation.set(
-      menu ? 0.026 * Math.sin(t) : d.pitch,
-      -d.yaw,
+      menu ? previewPitch + 0.026 * Math.sin(t) : d.pitch,
+      -turn,
       menu ? 0.03 * Math.cos(t) : d.bank,
       "YXZ",
     );
-    water.position.set(Math.round(d.x), 0, Math.round(d.z));
-    this.markers.update(
+    water.position.set(Math.round(d.x), 0, Math.round(displayZ));
+    markers.update(
       d.moorings,
       d.x,
       d.z,
       t,
-      race && highlight ? race.player.next % count : -1,
+      race && highlight ? race.player.next % d.track.gates.length : -1,
     );
     for (let i = 0; i < this.fleet.length; i++) {
       const f = this.fleet[i],
@@ -340,8 +417,14 @@ export class View {
         (3.48 + 0.22 * Math.sin(t * 0.5)) * scale,
         (-8.8 + 0.7 * Math.sin(t * 0.24)) * scale,
       );
+      if (sea)
+        c.position.set(
+          -1.8 * scale,
+          4.3 * scale + boat.position.y,
+          displayZ + 14 * scale,
+        );
       c.fov = 43;
-      c.lookAt(0, 1.94, 0);
+      c.lookAt(0, sea ? 2.14 + boat.position.y : 1.94, displayZ);
       c.setViewOffset(
         innerWidth,
         innerHeight,
@@ -352,6 +435,7 @@ export class View {
       );
       this.heading = 0;
       this.distance = 12;
+      this.lift = 0;
     } else {
       c.clearViewOffset();
       if (d.crash > 1.68) this.heading = d.yaw;
@@ -363,12 +447,25 @@ export class View {
       const a = this.heading + (back ? Math.PI : 0),
         x = Math.sin(a),
         z = -Math.cos(a);
+      const target = sea ? d.y * 0.78 : d.y * 0.23;
+      if (!d.time || d.crash > 1.7) this.lift = target;
+      this.lift += (target - this.lift) * (1 - Math.exp(-dt * 5));
       c.position.set(
         d.x - x * this.distance,
-        this.distance * (far ? 0.48 : 0.38) + d.y * 0.23,
+        this.distance * (far ? 0.48 : 0.38) + this.lift + (sea ? 1.05 : 0),
         d.z - z * this.distance,
       );
-      c.lookAt(d.x + x * 10, 0.76, d.z + z * 10);
+      if (sea)
+        c.position.y = Math.max(
+          c.position.y,
+          d.track.wave(c.position.x, c.position.z, t) + 1.5,
+        );
+      c.lookAt(
+        d.x + x * 10,
+        sea ? 0.52 + this.lift * 0.58 + d.y * 0.42 : 0.76,
+        d.z + z * 10,
+      );
+      if (sea && d.time < 0.11) c.fov = 53;
       c.fov += (53 + pull * 9 - c.fov) * (1 - Math.exp(-dt * 5));
       this.wake.update(d);
     }
@@ -391,6 +488,7 @@ export class View {
         (f.wake.mesh.visible =
           f.mesh.visible && !!race && race.boats[i + 1].speed > 1),
     );
+    this.wake.spray.visible &&= d.flight < 0.06;
     r.render(scene, c);
   }
 }

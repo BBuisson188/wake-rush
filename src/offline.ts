@@ -1,10 +1,15 @@
 declare const BUILD: string;
-export function offline(el: HTMLElement, menu: () => boolean) {
+export function offline(
+  el: HTMLElement,
+  update: HTMLButtonElement,
+  menu: () => boolean,
+) {
   const status = (label: string, ok = false) => {
     el.textContent = label;
     el.classList.toggle("ready", ok);
   };
   if (!("serviceWorker" in navigator) || !import.meta.env.PROD) {
+    update.hidden = true;
     status("Online only");
     return () => {};
   }
@@ -12,15 +17,34 @@ export function offline(el: HTMLElement, menu: () => boolean) {
   let reg: ServiceWorkerRegistration | undefined,
     changed = false,
     applying = false;
+  let reset = 0;
+  function feedback(label: string, busy = false) {
+    clearTimeout(reset);
+    update.textContent = label;
+    update.disabled = busy;
+    if (!busy)
+      reset = window.setTimeout(
+        () => (update.textContent = "Check for updates"),
+        6000,
+      );
+  }
+  try {
+    const prior = sessionStorage.getItem("wr.updating");
+    if (prior && prior !== BUILD) feedback("Updated · " + BUILD);
+    sessionStorage.removeItem("wr.updating");
+  } catch {}
   function apply() {
     if (!menu()) return;
     if (changed) {
+      try {
+        sessionStorage.setItem("wr.updating", BUILD);
+      } catch {}
       location.reload();
       return;
     }
     if (reg?.waiting && sw.controller) {
       applying = true;
-      status("Updating…");
+      feedback("Updating…", true);
       reg.waiting.postMessage("activate");
     }
   }
@@ -32,6 +56,11 @@ export function offline(el: HTMLElement, menu: () => boolean) {
   }
   sw.onmessage = (e) => {
     const m = e.data;
+    if (m.download) {
+      if (e.source === reg?.installing)
+        feedback("Downloading " + m.download + "%", true);
+      return;
+    }
     if (m.id !== BUILD) {
       changed = true;
       apply();
@@ -47,6 +76,28 @@ export function offline(el: HTMLElement, menu: () => boolean) {
       apply();
     } else sw.controller?.postMessage("verify");
   };
+  update.onclick = async () => {
+    if (!navigator.onLine) {
+      feedback("Connect to update");
+      return;
+    }
+    if (!reg) {
+      location.reload();
+      return;
+    }
+    feedback("Checking…", true);
+    if (reg.waiting) {
+      apply();
+      return;
+    }
+    try {
+      if (!reg.installing) await reg.update();
+      if (reg.waiting) apply();
+      else if (!reg.installing && !applying && !changed) feedback("Up to date");
+    } catch {
+      feedback("Retry update");
+    }
+  };
   el.onclick = () => {
     status("Checking…");
     if (reg) check();
@@ -58,7 +109,14 @@ export function offline(el: HTMLElement, menu: () => boolean) {
       function watch() {
         const worker = r.installing;
         if (!worker) return;
+        if (r.active) {
+          feedback("Downloading…", true);
+          worker.postMessage("watch");
+        }
         worker.onstatechange = () => {
+          if (worker.state === "redundant" && r.active)
+            feedback("Retry update");
+          if (worker.state === "activated" && !applying) feedback("Up to date");
           if (worker.state === "installed") setTimeout(apply, 0);
           if (worker.state === "redundant" && !r.active)
             status("Retry download");

@@ -1,5 +1,5 @@
 import { designs } from "./fleet.ts";
-import { Moorings, blocked, buoys, clamp, wave } from "./lake.ts";
+import { Moorings, lanier, clamp, type Track } from "./lake.ts";
 
 export class Drive {
   x = 0;
@@ -25,7 +25,27 @@ export class Drive {
   color = 0;
   racing = false;
   used = false;
-  moorings = new Moorings();
+  track: Track;
+  moorings: Moorings;
+  flight = 0;
+  splash = 0;
+  impact = 0;
+  constructor(track = lanier) {
+    this.track = track;
+    this.moorings = new Moorings(track);
+    this.floatAtRest();
+  }
+  floatAtRest() {
+    const { wave, ocean } = this.track;
+    this.y = wave(this.x, this.z, 0);
+    if (ocean) {
+      this.pitch = Math.atan(
+        (wave(this.x, this.z - 3, 0) - wave(this.x, this.z + 3, 0)) / 6,
+      );
+      this.bank =
+        (wave(this.x + 1, this.z, 0) - wave(this.x - 1, this.z, 0)) * 0.42;
+    }
+  }
   fire() {
     if (this.racing && this.used) return;
     if (!this.cooldown && !this.reverse && this.speed >= 0) {
@@ -41,7 +61,8 @@ export class Drive {
     );
     this.x = this.safe.x;
     this.z = this.safe.z;
-    this.y = wave(this.x, this.z, this.time);
+    this.flight = this.splash = this.impact = 0;
+    this.y = this.track.wave(this.x, this.z, this.time);
     this.speed =
       this.power =
       this.vy =
@@ -56,13 +77,18 @@ export class Drive {
   }
   step(dt: number, turn: number) {
     if (!this.racing) this.moorings.advance(dt);
+    const { blocked, wave, buoys, ocean } = this.track;
+    const oldSurface = wave(this.x, this.z, this.time);
+    this.splash = Math.max(0, this.splash - dt);
     this.time += dt;
     for (const key of ["boost", "cooldown", "crash", "hit"] as const)
       this[key] = Math.max(0, this[key] - dt);
     const spec = designs[this.model];
     const v = Math.abs(this.speed),
       run = clamp(v / 38);
-    const airborne = this.y > wave(this.x, this.z, this.time) + 0.16;
+    const airborne = ocean
+      ? this.flight > 0
+      : this.y > wave(this.x, this.z, this.time) + 0.16;
     this.steer += (turn - this.steer) * (1 - Math.exp(-dt * 10));
     const force = this.reverse
       ? -5
@@ -78,11 +104,14 @@ export class Drive {
       clamp(this.speed / 6, -1, 1) *
       spec.turn *
       (1.55 - 0.61 * run) *
-      (airborne ? 0.22 : 1);
+      (airborne ? (ocean ? 0.42 : 0.22) : 1);
     this.yaw += rate * dt;
     this.course +=
       (this.yaw - this.course) *
-      (1 - Math.exp(-dt * (airborne ? 0.6 : spec.grip * (9 - 5 * run))));
+      (1 -
+        Math.exp(
+          -dt * (airborne ? (ocean ? 1.3 : 0.6) : spec.grip * (9 - 5 * run)),
+        ));
     const dx = Math.sin(this.course),
       dz = -Math.cos(this.course);
     this.x += dx * this.speed * dt;
@@ -102,7 +131,8 @@ export class Drive {
       const index = buoys.findIndex(
         ([x, z]) =>
           Math.abs(x - this.x) < 2.1 &&
-          Math.hypot(x - this.x, z - this.z) < 2.1,
+          Math.hypot(x - this.x, z - this.z) < 2.1 &&
+          (!ocean || this.y - wave(x, z, this.time) < 7.6),
       );
       if (index >= 0) {
         const [x, z] = buoys[index];
@@ -117,6 +147,19 @@ export class Drive {
       }
     }
     const water = wave(this.x, this.z, this.time);
+    if (ocean) {
+      this.rideSwell(
+        dt,
+        water,
+        (water - oldSurface) / dt,
+        run,
+        dx,
+        dz,
+        spec.waves,
+        rate,
+      );
+      return;
+    }
     this.vy -= 16 * dt;
     this.y += this.vy * dt;
     if (this.y <= water) {
@@ -143,5 +186,47 @@ export class Drive {
       dt *
       6 *
       (-rate * run * 0.36 + 0.02 * Math.sin(this.time * 2) - this.bank);
+  }
+
+  // Stay in contact until the crest falls faster than gravity can pull
+  // the hull down. Surface velocity includes both forward motion and swell.
+  private rideSwell(
+    dt: number,
+    water: number,
+    rise: number,
+    run: number,
+    dx: number,
+    dz: number,
+    roughness: number,
+    rate: number,
+  ) {
+    const gravity = 13.8 / roughness;
+    const wave = this.track.wave;
+    const sample = (a: number, b: number) =>
+      wave(this.x + a, this.z + b, this.time);
+    const slope = (sample(dx * 3, dz * 3) - sample(-dx * 3, -dz * 3)) / 6;
+    const cross = (sample(-dz, dx) - sample(dz, -dx)) * 0.5;
+    this.vy -= gravity * dt;
+    this.y += this.vy * dt;
+    if (this.y > water + 0.00045 && (this.flight > 0 || run > 0.32)) {
+      this.flight += dt;
+    } else {
+      if (this.flight > 0.16) {
+        this.impact = clamp((rise - this.vy) / 16);
+        this.splash = 0.5;
+        if (this.impact > 0.79)
+          this.speed *= 1 - 0.057 * roughness * this.impact;
+      }
+      this.flight = 0;
+      this.y = water;
+      this.vy = clamp(rise, -10, 9);
+    }
+    const trim = this.flight
+      ? clamp(this.vy * 0.034, -0.23, 0.32)
+      : Math.atan(slope);
+    this.pitch += (trim + run * 0.072 - this.pitch) * (1 - Math.exp(-dt * 9));
+    this.bank +=
+      ((this.flight ? 0 : cross * 0.84) - rate * run * 0.36 - this.bank) *
+      (1 - Math.exp(-dt * 6));
   }
 }

@@ -1,3 +1,4 @@
+import { rapid, channel } from "./waters.ts";
 import { designs } from "./fleet.ts";
 import { Moorings, lanier, clamp, type Track } from "./lake.ts";
 
@@ -116,6 +117,21 @@ export class Drive {
       dz = -Math.cos(this.course);
     this.x += dx * this.speed * dt;
     this.z += dz * this.speed * dt;
+    if (this.track.linear && this.flight < 0.1 && !this.crash) {
+      const strength = rapid(this.z);
+      if (strength > 0) {
+        const heading = channel(this.z).heading;
+        // Cross the flow broadside and the current catches the bow. Aligned
+        // hulls only fight the slower downstream drift.
+        const cross = Math.sin(this.yaw - heading);
+        const force = (dt * strength) / spec.grip;
+        const shove =
+          cross * (10 + 3 * Math.sin(this.time * 4 + this.z * 0.085)) * force;
+        this.x += Math.cos(heading) * shove - Math.sin(heading) * 3 * force;
+        this.z += Math.sin(heading) * shove + Math.cos(heading) * 3 * force;
+        this.yaw += cross * force * 0.52;
+      }
+    }
     if (blocked(this.x, this.z)) {
       this.recover();
       return;
@@ -132,7 +148,9 @@ export class Drive {
         ([x, z]) =>
           Math.abs(x - this.x) < 2.1 &&
           Math.hypot(x - this.x, z - this.z) < 2.1 &&
-          (!ocean || this.y - wave(x, z, this.time) < 7.6),
+          (!ocean ||
+            this.y - wave(x, z, this.time) <
+              (this.track.single ? 10.7 : this.track.linear ? 4.84 : 7.6)),
       );
       if (index >= 0) {
         const [x, z] = buoys[index];
@@ -155,7 +173,7 @@ export class Drive {
         run,
         dx,
         dz,
-        spec.waves,
+        spec.waves * (this.track.linear ? 0.54 : 1),
         rate,
       );
       return;

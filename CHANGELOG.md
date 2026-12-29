@@ -2,6 +2,9 @@
 
 Record each meaningful deployed game change here, with the actual build ID and concise user-facing release notes. Generate the in-game What's New from the same source where practical. Do not label a change deployed until the release has actually succeeded.
 
+## 0.5 — Cape San Blas and Grand Canyon
+Race from St. Joseph Bay into Gulf swells and round the Cape back to shelter. Each turn has one buoy. Keep green on your left and red on your right. In Grand Canyon, race 8.17 km upstream. Straighten up before each of the five rapids or the current will push you sideways.
+
 ## 0.4 — Bahamas
 Race three laps through the Exuma cays. Follow blue buoys on the left and pink on the right. Ease off before Gate 6 for the lighthouse hairpin. On every course, gold marks the gate to cross and pale blue previews the next one. Look for a side arrow if the turn is out of view.
 

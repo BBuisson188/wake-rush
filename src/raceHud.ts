@@ -24,15 +24,28 @@ function mini(race: Race) {
   ctx.clearRect(0, 0, 260, 260);
   ctx.save();
   const { gates } = race.player.track;
-  const centerX = p.track.id === "bahamas" ? 132 : p.track.ocean ? 121 : 96;
-  ctx.translate(centerX, p.track.id === "cabo" ? 140 : 130);
+  const centerX = p.track.linear
+    ? 130 - p.x * 0.198
+    : p.track.single
+      ? 158
+      : p.track.id === "bahamas"
+        ? 132
+        : p.track.ocean
+          ? 121
+          : 96;
+  const centerZ = p.track.linear
+    ? 187 - p.z * 0.198
+    : p.track.id === "cabo"
+      ? 140
+      : 130;
+  ctx.translate(centerX, centerZ);
   ctx.scale(0.198, 0.198);
   ctx.lineWidth = 18;
   ctx.strokeStyle = "#e5f8ffba";
   ctx.lineJoin = "round";
   ctx.beginPath();
   for (const g of gates) ctx.lineTo(g.x, g.z);
-  ctx.closePath();
+  if (!p.track.linear) ctx.closePath();
   ctx.stroke();
   const g = race.player.gate;
   const preview = p.preview;
@@ -63,7 +76,7 @@ function mini(race: Race) {
   }
   ctx.translate(
     clamp(race.player.x, (13 - centerX) / 0.198, (247 - centerX) / 0.198),
-    clamp(race.player.z, -590, 590),
+    clamp(p.z, (13 - centerZ) / 0.198, (247 - centerZ) / 0.198),
   );
   ctx.rotate(race.player.yaw);
   ctx.beginPath();
@@ -89,7 +102,9 @@ export function display(
   const p = r.player;
 
   $("rank").textContent = r.standings().indexOf(p) + 1 + "/6";
-  $("lap").textContent = "Lap " + p.lap + "/" + p.track.laps;
+  $("lap").textContent = p.track.linear
+    ? p.percent + "%"
+    : "Lap " + p.lap + "/" + p.track.laps;
   $("time").textContent = clock(r.elapsed);
   map.hidden = !showMap;
   if (showMap) mini(r);
@@ -138,7 +153,7 @@ function drawTargets(r: Race, camera: Camera, show: boolean, showMap: boolean) {
     for (const pin of pins[i]) pin.hidden = true;
     if (label.hidden || !gate) continue;
     const alpha = i ? p.previewOpacity : 1;
-    const h = ocean ? 7.3 : 6;
+    const h = p.track.single ? 11 : p.track.linear ? 5 : ocean ? 7.3 : 6;
     point.set(gate.x, h + wave(gate.x, gate.z, p.time), gate.z).project(camera);
     // Off-screen turns keep a directional tab on the appropriate edge.
     const outside = point.z > 1 || point.z < 0 || Math.abs(point.x) > 0.86;
@@ -179,10 +194,11 @@ function drawTargets(r: Race, camera: Camera, show: boolean, showMap: boolean) {
         : "";
     label.textContent =
       p.gateName(i) + (i ? "" : " · " + Math.round(distance(p, gate)) + " m");
-    // Mark both physical ends of each gate, even if its center is off camera.
-    for (let j = 0; j < 2; j++) {
+    // Mark the physical buoys, even if its center is off camera.
+    const stride = p.track.single ? 1 : 2;
+    for (let j = 0; j < stride; j++) {
       const pin = pins[i][j];
-      const [bx, bz] = buoys[((p.next + i) % gates.length) * 2 + j];
+      const [bx, bz] = buoys[((p.next + i) % gates.length) * stride + j];
       point.set(bx, h + wave(bx, bz, p.time), bz).project(camera);
       const px = ((1 + point.x) * innerWidth) / 2,
         py = ((1 - point.y) * innerHeight) / 2;

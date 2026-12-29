@@ -30,7 +30,13 @@ export function crossing(a: Point, b: Point, g: (typeof gates)[number]) {
   const fraction = from / (from - to);
   const x = a.x + (b.x - a.x) * fraction - g.x,
     z = a.z + (b.z - a.z) * fraction - g.z;
-  return Math.abs(z * g.dx - x * g.dz) <= g.width ? fraction : -1;
+  const lateral = z * g.dx - x * g.dz;
+  // A single inside buoy allows a wide line on the outside of a turn.
+  if (g.side)
+    return lateral * g.side <= g.width && lateral * g.side >= -g.width * 3
+      ? fraction
+      : -1;
+  return Math.abs(lateral) <= g.width ? fraction : -1;
 }
 export class Racer extends Drive {
   id: number;
@@ -67,15 +73,35 @@ export class Racer extends Drive {
   }
   gateAt(index: number) {
     const g = this.track.gates;
-    return g[(index + g.length) % g.length];
+    return this.track.linear
+      ? g[clamp(index, 0, g.length - 1)]
+      : g[(index + g.length) % g.length];
+  }
+  get finishIndex() {
+    return (
+      this.track.gates.length * this.track.laps - (this.track.linear ? 1 : 0)
+    );
+  }
+  get percent() {
+    if (this.finish) return 100;
+    if (!this.next) return 0;
+    const gates = this.track.gates;
+    let meters = 0;
+    for (let i = 1; i < this.next; i++) meters += gates[i].length;
+    return Math.min(
+      99,
+      Math.floor(
+        (100 * (meters + this.gate.length * (this.progress - this.next))) /
+          this.track.lapLength,
+      ),
+    );
   }
   get gate() {
     return this.gateAt(this.next);
   }
   // Guidance can look one gate ahead without granting any race progress.
   get preview() {
-    if (this.missed || this.next >= this.track.laps * this.track.gates.length)
-      return undefined;
+    if (this.missed || this.next >= this.finishIndex) return undefined;
     return this.gateAt(this.next + 1);
   }
   get previewOpacity() {
@@ -88,7 +114,8 @@ export class Racer extends Drive {
     const i = this.next + offset,
       n = this.track.gates.length;
     if (!i) return "Start";
-    if (i === n * this.track.laps) return "Finish";
+    if (i === this.finishIndex) return "Finish";
+    if (this.track.single && i % n) return "Mark " + this.gateAt(i).number;
     return i % n ? "Gate " + ((i % n) + 1) : "Lap " + (i / n + 1);
   }
   get lap() {
@@ -140,7 +167,9 @@ export class Racer extends Drive {
     const g = this.gate,
       b = this.gateAt(this.next + 1);
     const lead = clamp(1 - distance(this, g) / Math.max(30, this.speed * 1.6));
-    const lane = this.lane * 0.73 + Math.sin(this.next * 2 + this.id) * 3;
+    const lane =
+      this.lane * (this.track.linear ? 0.38 : 0.73) +
+      Math.sin(this.next * 2 + this.id) * 3;
     const aim = {
       x: g.x - g.dz * lane + (b.x - g.x) * lead * 0.2,
       z: g.z + g.dx * lane + (b.z - g.z) * lead * 0.2,
@@ -158,6 +187,10 @@ export class Racer extends Drive {
       );
     if (this.track.ocean && lead > 0.1 && Math.abs(g.bend) > 0.76)
       this.power *= 0.84;
+    if (this.track.linear) {
+      if (Math.abs(g.bend) > 1.1 && distance(this, g) < 115) this.power *= 0.53;
+      if (g.width < 25) this.power *= 0.83;
+    }
     if (this.next === this.boostAt && Math.abs(error) < 0.15) this.fire();
     return turn;
   }
@@ -210,7 +243,9 @@ export class Race {
       if (fraction < 0) continue;
       const stamp = this.elapsed + fraction * dt;
       boat.lastGate = stamp;
-      if (boat.next > 0 && boat.next % count === 0) {
+      if (boat.track.linear) {
+        if (boat.next === boat.finishIndex) boat.finish = stamp;
+      } else if (boat.next > 0 && boat.next % count === 0) {
         boat.splits.push(stamp - boat.lapStart);
         boat.lapStart = stamp;
         if (boat.next === count * laps) boat.finish = stamp;
@@ -257,14 +292,12 @@ export class Race {
   }
 }
 export function guidance(p: Racer) {
-  const {
-    gates: { length: count },
-    laps,
-  } = p.track;
   const g = p.gate;
   const bearing = wrap(direction(p, p.target()) - p.yaw);
   const returnTo =
-    p.missed || Math.abs(bearing) > 0.69 || distance(p, g) > g.length + 70;
+    p.missed ||
+    Math.abs(bearing) > 0.69 ||
+    (p.next > 0 && distance(p, g) > g.length + 70);
   if (returnTo)
     return {
       icon: "↑",
@@ -276,7 +309,7 @@ export function guidance(p: Racer) {
   let bend = g.bend,
     hairpin = g.hairpin;
   for (let i = 1; i <= 3 && Math.abs(bend) < 0.29; i++) {
-    if (p.next + i >= laps * count) return null;
+    if (p.next + i >= p.finishIndex) return null;
     const next = p.gateAt(p.next + i);
     hairpin = next.hairpin;
     ahead += next.length;
@@ -284,7 +317,7 @@ export function guidance(p: Racer) {
   }
   const severity = Math.abs(bend);
   const range = 38 + p.speed * (hairpin ? 6.7 : 2.8 + severity * 1.8);
-  if (!p.next || ahead > range || severity < 0.29 || p.next >= laps * count)
+  if (!p.next || ahead > range || severity < 0.29 || p.next >= p.finishIndex)
     return null;
   const icon = severity > 1 ? "↱" : severity > 0.62 ? "→" : "↗";
   return {

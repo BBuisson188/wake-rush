@@ -56,6 +56,16 @@ test("previews fade in and carry over between laps, never beyond the finish", ()
     const mid = p.previewOpacity;
     p.time = 1;
     assert.ok(mid > 0 && mid < p.previewOpacity && p.previewOpacity < 1);
+    if (course.linear) {
+      p.next = n - 2;
+      Object.assign(p, { x: p.gateAt(n - 3).x, z: p.gateAt(n - 3).z });
+      assert.equal(p.preview, course.gates[n - 1]);
+      assert.equal(p.gateName(1), "Finish");
+      p.next++;
+      assert.equal(p.preview, undefined);
+      assert.equal(p.gateName(), "Finish");
+      continue;
+    }
     p.next = n - 1;
     Object.assign(p, { x: p.gateAt(p.next - 1).x, z: p.gateAt(p.next - 1).z });
     assert.equal(p.preview, course.gates[0]);

@@ -44,7 +44,9 @@ Direction: tall red sandstone, layered striation, deep natural shadows, winding 
 ![Aerial reference of St. Joseph Bay and the Gulf-facing sandy peninsula](https://upload.wikimedia.org/wikipedia/commons/b/bf/Saint_Joseph_Bay_Florida.jpg)
 
 Photo: [Saint Joseph Bay Florida.jpg](https://commons.wikimedia.org/wiki/File:Saint_Joseph_Bay_Florida.jpg), USDA/FSA aerial orthophoto (uploader Cristellaria), [CC BY-SA 3.0 as listed on source page](https://creativecommons.org/licenses/by-sa/3.0/), unchanged image linked.
-Direction: sandy peninsula separating sheltered bay and exposed Gulf. Make scenery recognizable but adapt land and water topology for a continuous legal circuit. Use the name **Cape San Blas**, never a fictional pun. About half calm bay and half large open-Gulf waves; 3 laps by default. Blend wave zones spatially; no course segments crossing land. 
+Direction: sandy peninsula separating sheltered bay and exposed Gulf. Make scenery recognizable but adapt land and water topology for a continuous legal circuit. Use the name **Cape San Blas**, never a fictional pun. About half calm bay and half large open-Gulf waves; 3 laps by default. Blend the wave zones gradually and keep the entire course on water.
+
+For the entrance markers, see [USCG Light List Volume IV, January 2, 2025 web edition, via Landfall](https://github.com/mzthzw/landfall/tree/fff699133bad875a19b91c0b6fad583b7e5878c1/data). St. Joseph Bay Entrance Lighted Buoy 3 (LLNR 3035) flashes green every 4 seconds. Buoy 6 (LLNR 3050) flashes red every 2.5 seconds. The entrance range front light (LLNR 3025) uses a skeletal tower on piles. Only those descriptions informed the lights and tower. The floating drums, lattice silhouettes, scale, numbering and turn placements are original adaptations for visibility in the game.
 
 ## Layout studies
 ![Original route diagrams showing Lake Lanier buoy circuit, fictional Cape San Blas dual-zone loop and point-to-point canyon](images/course-concepts.svg)

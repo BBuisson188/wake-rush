@@ -1,4 +1,5 @@
-import { courses, bahamas, type Track } from "./lake";
+import { rapid, riverEnd, exposure } from "./waters";
+import { courses, cape, bahamas, type Track } from "./lake";
 import { designs, palette, paints, numberFor } from "./fleet";
 import { Race, levels, clock, names } from "./race";
 import { display } from "./raceHud";
@@ -14,7 +15,7 @@ const $ = (id: string) => document.getElementById(id)!;
 const btn = (id: string) => $(id) as HTMLButtonElement;
 const panel = $("panel") as HTMLDialogElement;
 const motor = new Motor();
-let track = bahamas;
+let track = cape;
 let d = new Drive(track),
   menu = true,
   far = false,
@@ -73,7 +74,7 @@ function save() {
 try {
   const prefs = JSON.parse(localStorage.getItem("wr.v1") || "{}");
   muted = !!prefs.muted;
-  track = courses.find((c) => c.id === prefs.course) ?? bahamas;
+  track = courses.find((c) => c.id === prefs.course) ?? cape;
   if (designs[prefs.model] && Number.isInteger(prefs.model))
     model = prefs.model;
   if (palette[prefs.color] && Number.isInteger(prefs.color))
@@ -131,11 +132,15 @@ function choose(course: Track) {
   $("location").textContent =
     track.region +
     "  /  " +
-    (track === bahamas
-      ? "Lighthouse hairpin"
-      : track.ocean
-        ? "Pacific swells"
-        : "Calm water");
+    (track.linear
+      ? "Upstream rapids"
+      : track.single
+        ? "Bay to Gulf"
+        : track === bahamas
+          ? "Lighthouse hairpin"
+          : track.ocean
+            ? "Pacific swells"
+            : "Calm water");
   garage();
 }
 for (const c of courses) $(c.id).onclick = () => choose(c);
@@ -215,7 +220,7 @@ function controls() {
   );
 }
 $("helpBtn").onclick = controls;
-$("version").textContent = "v0.4 · " + BUILD + "  ›";
+$("version").textContent = "v0.5 · " + BUILD + "  ›";
 $("version").onclick = () => dialog("What's new", NOTES + "\n\nBuild " + BUILD);
 const check = offline($("offline"), btn("update"), () => menu);
 function launch(home = false, quick = false) {
@@ -254,12 +259,18 @@ function setupRace() {
     designs[model].name +
       "   #" +
       numberFor(model, color) +
-      `\n${track.laps} laps  ·  ${(track.lapLength / 1000).toFixed(2)} km each  ·  6 boats\n` +
-      (track === bahamas
-        ? "Blue on your left, pink on your right. Ease off for the right hairpin around the lighthouse."
-        : track.ocean
-          ? "Keep yellow to your left and orange to your right. Launch off crests at speed. Ease off before turns."
-          : "Pass between the marked pairs in order. Green on your left, red on your right.") +
+      (track.linear
+        ? `\nPoint to point  ·  ${(track.lapLength / 1000).toFixed(2)} km  ·  6 boats\n`
+        : `\n${track.laps} laps  ·  ${(track.lapLength / 1000).toFixed(2)} km each  ·  6 boats\n`) +
+      (track.single
+        ? "One buoy per turn. Keep green to your left and red to your right. Cross the cut, ride the Gulf and round the sandy tip back into the bay."
+        : track.linear
+          ? "Five rapids. Line up with the channel before the whitewater. A sideways entry lets the current push your bow off course."
+          : track === bahamas
+            ? "Blue on your left, pink on your right. Ease off for the right hairpin around the lighthouse."
+            : track.ocean
+              ? "Keep yellow to your left and orange to your right. Launch off crests at speed. Ease off before turns."
+              : "Pass between the marked pairs in order. Green on your left, red on your right.") +
       (assist ? " Gold marks your gate. Pale blue previews the next." : "") +
       " One boost per race.",
     {
@@ -278,12 +289,15 @@ function results(r: Race) {
     rank = r.standings().indexOf(p) + 1;
   const key = "wr." + track.id + "." + track.laps + "." + model + "." + level;
   let best = p.finish,
-    lap = Math.min(...p.splits);
+    lap = track.linear ? 0 : Math.min(...p.splits);
   try {
     const old = JSON.parse(localStorage.getItem(key) || "{}");
     best = Math.min(best, old.best || Infinity);
     lap = Math.min(lap, old.lap || Infinity);
-    localStorage.setItem(key, JSON.stringify({ best, lap }));
+    localStorage.setItem(
+      key,
+      JSON.stringify(track.linear ? { best } : { best, lap }),
+    );
   } catch {}
   const rows = r
     .standings()
@@ -296,7 +310,11 @@ function results(r: Race) {
         "  #" +
         numberFor(b.model, b.color) +
         "    ·    " +
-        (b.finish ? clock(b.finish) : "Racing on lap " + b.lap),
+        (b.finish
+          ? clock(b.finish)
+          : track.linear
+            ? b.percent + "%"
+            : "Racing on lap " + b.lap),
     );
   dialog(
     rank === 1 ? "Victory!" : "Finish  ·  " + rank + " / 6",
@@ -305,8 +323,7 @@ function results(r: Race) {
       levels[level] +
       " best    " +
       clock(best) +
-      "   /   Lap    " +
-      clock(lap),
+      (track.linear ? "" : "   /   Lap    " + clock(lap)),
     { Rematch: () => launch(false, true) },
   );
   panel.classList.add("results");
@@ -494,17 +511,39 @@ function hud() {
   btn("reverse").disabled = !!(d.power || d.boost || d.speed > 2);
   $("message").textContent = race?.countdown
     ? "Throttle up"
-    : track.ocean && Math.hypot(d.x, d.z) > 765
-      ? "Turn back · Course boundary"
-      : d.crash
-        ? "Back on the water · Throttle up"
-        : d.reverse
-          ? "Reverse"
-          : d.boost
-            ? "BOOST"
-            : d.time < until
-              ? hint
-              : "";
+    : track.linear && (d.z > 138 || d.z < -riverEnd - 125)
+      ? "Turn back · River boundary"
+      : track.ocean && !track.linear && Math.hypot(d.x, d.z) > 765
+        ? "Turn back · Course boundary"
+        : d.crash
+          ? "Back on the water · Throttle up"
+          : d.reverse
+            ? "Reverse"
+            : d.boost
+              ? "BOOST"
+              : d.time < until
+                ? hint
+                : "";
+  const zone = $("zone");
+  const whitewater = track.linear && rapid(d.z) > 0.12;
+  zone.hidden = !(track.single || track.linear);
+  if (!zone.hidden) {
+    const gulf = exposure(d.x);
+    zone.textContent = track.single
+      ? gulf < 0.12
+        ? "St. Joseph Bay"
+        : gulf > 0.85
+          ? "Open Gulf"
+          : d.z < 0
+            ? "The cut"
+            : "Cape tip"
+      : whitewater
+        ? "Rapids"
+        : rapid(d.z - 100) > 0.12
+          ? "Rapids ahead"
+          : "Upstream";
+    zone.classList.toggle("rough", track.single ? gulf > 0.85 : whitewater);
+  }
 }
 function init() {
   const view = new View();

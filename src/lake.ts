@@ -1,3 +1,11 @@
+import {
+  capePath,
+  capeBlocked,
+  gulf,
+  riverPath,
+  wall,
+  river,
+} from "./waters.ts";
 import { chop, beached } from "./exuma.ts";
 import { ocean, reef } from "./ocean.ts";
 // Elliptic wooded islands. Each course owns its gate geometry and marker style.
@@ -51,13 +59,19 @@ const lanierPath = [
   [-83, 141],
 ];
 // Optional third and fourth coordinates set gate half-width and the lighthouse turn cue.
-function circuit(points: number[][], width: number) {
+function circuit(
+  points: number[][],
+  width: number,
+  linear = false,
+  single = false,
+) {
   const path = points.map(([x, z]) => ({ x, z }));
   const gates = path.map((p, i) => {
     const prev = path[(i + path.length - 1) % path.length],
       next = path[(i + 1) % path.length];
-    const angle = direction(prev, p),
-      bend = wrap(direction(p, next) - angle);
+    const angle = linear && !i ? 0 : direction(prev, p),
+      bend =
+        linear && i === path.length - 1 ? 0 : wrap(direction(p, next) - angle);
     const yaw = i === 0 ? 0 : angle + bend / 2;
     return {
       ...p,
@@ -67,17 +81,19 @@ function circuit(points: number[][], width: number) {
       dz: -Math.cos(yaw),
       width: points[i][2] ?? width,
       hairpin: Boolean(points[i][3]),
-      length: distance(prev, p),
+      length: linear && !i ? 0 : distance(prev, p),
+      side: single ? (bend < 0 ? -1 : 1) : 0,
+      number: single ? i * 2 + (bend < 0 ? 1 : 2) : i + 1,
     };
   });
   const lapLength = gates.reduce((total, g) => total + g.length, 0);
   const buoys = gates.flatMap((g) =>
-    [-1, 1].map((side) => [
+    (single ? [g.side] : [-1, 1]).map((side) => [
       g.x - side * g.width * g.dz,
       g.z + side * g.width * g.dx,
     ]),
   );
-  return { gates, lapLength, buoys };
+  return { gates, lapLength, buoys, linear, single };
 }
 export const lanier = {
   ...circuit(lanierPath, 46),
@@ -155,7 +171,27 @@ export const bahamas = {
   blocked: beached,
   ocean: true,
 };
-export const courses = [lanier, cabo, bahamas];
+export const cape = {
+  ...circuit(capePath, 48, false, true),
+  name: "Cape San Blas",
+  region: "Florida",
+  id: "cape",
+  laps: 3,
+  wave: gulf,
+  blocked: capeBlocked,
+  ocean: true,
+};
+export const canyon = {
+  ...circuit(riverPath, 32, true),
+  name: "Grand Canyon",
+  region: "Arizona",
+  id: "canyon",
+  laps: 1,
+  wave: river,
+  blocked: wall,
+  ocean: true,
+};
+export const courses = [lanier, cabo, bahamas, cape, canyon];
 export type Track = typeof lanier;
 export const markerStyle = {
   letter: "C",

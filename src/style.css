@@ -829,3 +829,56 @@ dialog .cta {
     width: clamp(62px, 18vh, 74px);
   }
 }
+#zone {
+  position: absolute;
+  bottom: var(--bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 5px 12px;
+  border-radius: 20px;
+  color: #d5fbff;
+  background: #042238cf;
+  font:
+    800 clamp(11px, 1.65vh, 15px) Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  pointer-events: none;
+}
+#hud.racing #zone {
+  bottom: calc(var(--bottom) + clamp(50px, 5.2vh + 24px, 74px));
+}
+#zone.rough {
+  background: #112536e6;
+  color: #ffce72;
+}
+#courses button {
+  padding: 0 clamp(8px, 1.4vw, 24px);
+  white-space: nowrap;
+}
+@media (max-width: 815px) {
+  #courses button {
+    font-size: 11px;
+    padding: 0 9px;
+  }
+}
+@media (max-width: 650px) {
+  #courses {
+    max-width: calc(100vw - 138px);
+    border-radius: 16px;
+    justify-content: center;
+    flex-wrap: wrap;
+    top: 6px;
+  }
+  #courses button {
+    font-size: 10px;
+    height: 27px;
+    padding: 0 6px;
+  }
+}
+@media (orientation: portrait) {
+  #hud.racing #zone {
+    bottom: calc(33% + 68px);
+  }
+}

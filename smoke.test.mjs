@@ -188,6 +188,22 @@ test(
     await cold.tap("#pauseBtn");
     await cold.getByText("Main menu", { exact: true }).tap();
     await cold.waitForSelector("#offline.ready");
+    for (const [course, setup, zone, progress] of [
+      ["cape", /One buoy per turn/, "St. Joseph Bay", "Lap 1/3"],
+      ["canyon", /Point to point/, "Upstream", "0%"],
+    ]) {
+      await cold.tap("#" + course);
+      await cold.tap("#quick");
+      assert.match(await cold.textContent("#panel"), setup);
+      if (course === "canyon")
+        assert.doesNotMatch(await cold.textContent("#panel"), /lap/i);
+      await cold.getByText("Start race", { exact: true }).tap();
+      await cold.getByText(zone, { exact: true }).waitFor();
+      assert.equal(await cold.textContent("#lap"), progress);
+      await cold.tap("#pauseBtn");
+      await cold.getByText("Main menu", { exact: true }).tap();
+      await cold.waitForSelector("#offline.ready");
+    }
     const removed = await cold.evaluate(async () => {
       const cache = await caches.open(
         (await caches.keys()).find((k) => k.startsWith("wake-rush-v1-")),

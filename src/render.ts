@@ -1,10 +1,12 @@
+import { capeShore, sandstone } from "./scenery";
+import { runs, riffles, stride, channel } from "./waters";
 import * as T from "three";
 import { powerboat, dress } from "./hull";
 import { Markers } from "./markers";
 import { Race } from "./race";
 import { landscape } from "./models";
 import { Drive } from "./drive";
-import { clamp, cabo, lanier, bahamas, type Track } from "./lake";
+import { clamp, cabo, lanier, bahamas, cape, canyon, type Track } from "./lake";
 import { shoals, tropics } from "./tropics";
 import { swellScale } from "./exuma";
 import { swells } from "./ocean";
@@ -38,7 +40,8 @@ void main(){
 }`;
 const waterVert = `
 uniform float t;
-uniform bool sea,tropical;
+uniform bool sea,tropical,peninsula,river;
+varying float zone;
 varying vec2 slope;
 varying vec3 wp;
 varying vec4 clip;
@@ -46,7 +49,23 @@ void main(){
  wp=(modelMatrix*vec4(position,1.)).xyz;
  float x=wp.x,z=wp.z;
  slope=vec2(0.);
- if(sea){
+ zone=1.;
+ if(river){
+   float f=-z/${stride}.;
+   zone=0.;
+   ${runs.map((i) => `zone+=smoothstep(0.,1.,1.4*min(f-${i}.,${i + 3}.-f));`).join("\n")}
+   float h=0.;float a;
+   ${riffles
+     .map(
+       ([amp, k, l, w], i) => `
+    a=${k}*x+${l}*z+${w}*t;
+    h+=(${i === 0 ? ".08+" : " "}${amp}*zone)*sin(a);
+    slope+=(${i === 0 ? ".08+" : " "}${amp}*zone)*cos(a)*vec2(${k},${l});`,
+     )
+     .join("\n")}
+   float fade=1.-smoothstep(80.,240.,distance(wp.xz,cameraPosition.xz));
+   wp.y=h*fade;slope*=fade;
+ }else if(sea){
    float h=0.;float a;
    ${swells
      .map(
@@ -56,6 +75,10 @@ void main(){
      )
      .join("\n")}
    float fade=1.-smoothstep(175.,550.,distance(wp.xz,cameraPosition.xz));
+   if(peninsula){
+     zone=smoothstep(82.,367.,-x);
+     fade*=.055+.945*zone;
+   }
    if(tropical)fade*=${swellScale};wp.y=h*fade;slope*=fade;
  }else wp.y=(.13*sin(.31*x+.42*z+2.*t)+.075*sin(.53*x-.71*z+2.6*t)+.045*cos(1.2*x+.77*z-3.*t))*(1.-smoothstep(24.,72.,distance(wp.xz,cameraPosition.xz)));
  gl_Position=clip=projectionMatrix*viewMatrix*vec4(wp,1.);
@@ -64,7 +87,8 @@ const waterFrag = `
 uniform sampler2D grain,mirror,depthMap;
 uniform float t;
 uniform vec3 hull;
-uniform bool sea,tropical;
+uniform bool sea,tropical,peninsula,river;
+varying float zone;
 varying vec2 slope;
 varying vec3 wp;
 varying vec4 clip;
@@ -84,7 +108,18 @@ void main(){
    float face=clamp(.28+.1*wp.y+.24*n.y+1.4*dot(slope,vec2(.62,.78)),0.,1.);
    c=mix(vec3(.008,.125,.315),vec3(.015,.61,.74),face);
  }
- if(tropical){
+ if(peninsula){
+   vec3 bay=mix(vec3(.015,.38,.39),vec3(.085,.71,.62),.44+.48*n.x+.21*n.y);
+   c=mix(bay,c,zone);
+ }
+ if(river){
+   c=mix(vec3(.012,.18,.185),vec3(.065,.55,.51),.36+.51*n.x+.18*n.y+.32*wp.y);
+   vec2 drift=vec2(p.x,p.y-t*6.);
+   float froth=texture2D(grain,drift*vec2(.004,.0019)).g*.58+texture2D(grain,drift*.017+t*.002).r*.42;
+   float foam=smoothstep(.45,.77,froth+wp.y*.36+.09*zone);
+   c=mix(c,ref,.13+.54*fres);
+   c=mix(c,vec3(.88,.98,1.),zone*foam);
+ }else if(tropical){
    float depth=texture2D(depthMap,p/2048.+.5).r;
    float shoal=depth+.11*n.x+.08*n.y;
    float light=texture2D(grain,p*.0018+t*.001).g;
@@ -238,6 +273,10 @@ export class View {
   lake = landscape();
   isles = tropics();
   cayMarkers = new Markers(bahamas);
+  beach = capeShore();
+  walls = sandstone(this.grain);
+  channelMarkers = new Markers(cape);
+  riverMarkers = new Markers(canyon);
   current?: Track;
   lift = 0;
   fleet = Array.from({ length: 5 }, () => ({
@@ -251,6 +290,8 @@ export class View {
     t: { value: 0 },
     sea: { value: false },
     tropical: { value: false },
+    peninsula: { value: false },
+    river: { value: false },
     depthMap: { value: shoals() },
   };
   heading = 0;
@@ -273,15 +314,20 @@ export class View {
         fragmentShader: skyFrag,
       }),
     );
+    sky.frustumCulled = false;
     const [land, trees] = this.lake;
     this.coast.visible = this.oceanMarkers.mesh.visible = false;
     for (const f of this.fleet) s.add(f.mesh, f.wake.mesh);
     s.add(
       sky,
       this.isles,
+      this.beach,
+      this.walls,
       this.coast,
       this.oceanMarkers.mesh,
       this.cayMarkers.mesh,
+      this.channelMarkers.mesh,
+      this.riverMarkers.mesh,
       trees,
       land,
       this.markers.mesh,
@@ -323,6 +369,8 @@ export class View {
       this.markers.mesh,
       this.oceanMarkers.mesh,
       this.cayMarkers.mesh,
+      this.channelMarkers.mesh,
+      this.riverMarkers.mesh,
       this.wake.spray,
       this.wake.mesh,
       ...this.fleet.flatMap((f) => [f.mesh, f.wake.mesh]),
@@ -362,6 +410,8 @@ export class View {
     const tropical = d.track.id === bahamas.id;
     if (this.current !== d.track) {
       this.current = d.track;
+      this.beach.visible = this.uniforms.peninsula.value = d.track.single;
+      this.walls.visible = this.uniforms.river.value = d.track.linear;
       this.uniforms.tropical.value = tropical;
       this.isles.visible = tropical;
       this.uniforms.sea.value = sea;
@@ -370,14 +420,23 @@ export class View {
       this.captureCoast();
       this.frame = 0;
     }
-    const markers = tropical
-      ? this.cayMarkers
-      : sea
-        ? this.oceanMarkers
-        : this.markers;
-    this.markers.mesh.visible = !sea && !menu;
-    this.oceanMarkers.mesh.visible = d.track.id === cabo.id && !menu;
-    this.cayMarkers.mesh.visible = tropical && !menu;
+    const markers = d.track.single
+      ? this.channelMarkers
+      : d.track.linear
+        ? this.riverMarkers
+        : tropical
+          ? this.cayMarkers
+          : sea
+            ? this.oceanMarkers
+            : this.markers;
+    for (const m of [
+      this.markers,
+      this.oceanMarkers,
+      this.cayMarkers,
+      this.channelMarkers,
+      this.riverMarkers,
+    ])
+      m.mesh.visible = m === markers && !menu;
     const time = menu && sea ? t * 0.31 : t;
     this.uniforms.t.value = time;
     const turn = menu && sea ? -2.14 : d.yaw;
@@ -413,13 +472,14 @@ export class View {
       "YXZ",
     );
     water.position.set(Math.round(d.x), 0, Math.round(displayZ));
-    markers.update(
-      d.moorings,
-      d.x,
-      d.z,
-      t,
-      race && highlight ? race.player.next % d.track.gates.length : -1,
-    );
+    if (!menu)
+      markers.update(
+        d.moorings,
+        d.x,
+        d.z,
+        t,
+        race && highlight ? race.player.next % d.track.gates.length : -1,
+      );
     for (let i = 0; i < this.fleet.length; i++) {
       const f = this.fleet[i],
         o = race?.boats[i + 1];
@@ -481,6 +541,14 @@ export class View {
         this.distance * (far ? 0.48 : 0.38) + this.lift + (sea ? 1.05 : 0),
         d.z - z * this.distance,
       );
+      if (d.track.linear) {
+        const bank = channel(c.position.z);
+        c.position.x = clamp(
+          c.position.x,
+          bank.x - bank.width + 3,
+          bank.x + bank.width - 3,
+        );
+      }
       if (sea)
         c.position.y = Math.max(
           c.position.y,

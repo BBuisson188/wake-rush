@@ -59,7 +59,9 @@ export class Racer extends Drive {
     this.floatAtRest();
     this.safe = { x: this.x, z: this.z };
     this.boostAt =
-      [0, 4, 10, 5, 3, 11][id] +
+      (track.id === "bahamas" ? [0, 3, 10, 14, 16, 18] : [0, 4, 10, 5, 3, 11])[
+        id
+      ] +
       ((seed + id) % track.laps) * track.gates.length;
     this.pace = [0.61, 0.84, 1][level] * (1 - (id % 4) * 0.034);
   }
@@ -69,6 +71,25 @@ export class Racer extends Drive {
   }
   get gate() {
     return this.gateAt(this.next);
+  }
+  // Guidance can look one gate ahead without granting any race progress.
+  get preview() {
+    if (this.missed || this.next >= this.track.laps * this.track.gates.length)
+      return undefined;
+    return this.gateAt(this.next + 1);
+  }
+  get previewOpacity() {
+    const age = clamp((this.time - this.lastGate) / 0.65);
+    const approach =
+      1 - clamp(distance(this, this.gate) / Math.max(1, this.gate.length));
+    return (0.54 + 0.38 * approach) * age * age * (3 - 2 * age);
+  }
+  gateName(offset = 0) {
+    const i = this.next + offset,
+      n = this.track.gates.length;
+    if (!i) return "Start";
+    if (i === n * this.track.laps) return "Finish";
+    return i % n ? "Gate " + ((i % n) + 1) : "Lap " + (i / n + 1);
   }
   get lap() {
     return Math.min(
@@ -252,20 +273,29 @@ export function guidance(p: Racer) {
       color: "#ffc653",
     };
   let ahead = p.next ? g.length * (1 - (p.progress - p.next)) : distance(p, g);
-  let bend = g.bend;
+  let bend = g.bend,
+    hairpin = g.hairpin;
   for (let i = 1; i <= 3 && Math.abs(bend) < 0.29; i++) {
+    if (p.next + i >= laps * count) return null;
     const next = p.gateAt(p.next + i);
+    hairpin = next.hairpin;
     ahead += next.length;
     bend = next.bend;
   }
   const severity = Math.abs(bend);
-  const range = 38 + p.speed * (2.8 + severity * 1.8);
-  if (!p.next || ahead > range || p.next >= laps * count) return null;
+  const range = 38 + p.speed * (hairpin ? 6.7 : 2.8 + severity * 1.8);
+  if (!p.next || ahead > range || severity < 0.29 || p.next >= laps * count)
+    return null;
   const icon = severity > 1 ? "↱" : severity > 0.62 ? "→" : "↗";
   return {
-    icon: bend > 0 ? icon : { "↱": "↰", "→": "←", "↗": "↖" }[icon]!,
+    icon: hairpin
+      ? "↷"
+      : bend > 0
+        ? icon
+        : { "↱": "↰", "→": "←", "↗": "↖" }[icon]!,
     angle: 0,
-    label: Math.ceil(ahead / 5) * 5 + " m",
+    label:
+      (hairpin ? "Right hairpin · " : "") + Math.ceil(ahead / 5) * 5 + " m",
     color:
       ahead < range * 0.26
         ? "#ff6954"

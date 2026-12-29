@@ -1,4 +1,4 @@
-import { lanier, cabo } from "./lake";
+import { courses, bahamas, type Track } from "./lake";
 import { designs, palette, paints, numberFor } from "./fleet";
 import { Race, levels, clock, names } from "./race";
 import { display } from "./raceHud";
@@ -14,7 +14,7 @@ const $ = (id: string) => document.getElementById(id)!;
 const btn = (id: string) => $(id) as HTMLButtonElement;
 const panel = $("panel") as HTMLDialogElement;
 const motor = new Motor();
-let track = cabo;
+let track = bahamas;
 let d = new Drive(track),
   menu = true,
   far = false,
@@ -73,7 +73,7 @@ function save() {
 try {
   const prefs = JSON.parse(localStorage.getItem("wr.v1") || "{}");
   muted = !!prefs.muted;
-  if (prefs.course === "lanier") track = lanier;
+  track = courses.find((c) => c.id === prefs.course) ?? bahamas;
   if (designs[prefs.model] && Number.isInteger(prefs.model))
     model = prefs.model;
   if (palette[prefs.color] && Number.isInteger(prefs.color))
@@ -123,16 +123,22 @@ $("prev").onclick = () => {
   model = (model + 2) % 3;
   garage();
 };
-function choose(course: typeof cabo) {
+function choose(course: Track) {
   track = course;
   d = new Drive(track);
-  for (const c of [lanier, cabo])
+  for (const c of courses)
     $(c.id).setAttribute("aria-pressed", String(c === track));
   $("location").textContent =
-    track.region + "  /  " + (track.ocean ? "Pacific swells" : "Calm water");
+    track.region +
+    "  /  " +
+    (track === bahamas
+      ? "Lighthouse hairpin"
+      : track.ocean
+        ? "Pacific swells"
+        : "Calm water");
   garage();
 }
-for (const c of [lanier, cabo]) $(c.id).onclick = () => choose(c);
+for (const c of courses) $(c.id).onclick = () => choose(c);
 choose(track);
 function sound() {
   $("audio")
@@ -209,7 +215,7 @@ function controls() {
   );
 }
 $("helpBtn").onclick = controls;
-$("version").textContent = "v0.3 · " + BUILD + "  ›";
+$("version").textContent = "v0.4 · " + BUILD + "  ›";
 $("version").onclick = () => dialog("What's new", NOTES + "\n\nBuild " + BUILD);
 const check = offline($("offline"), btn("update"), () => menu);
 function launch(home = false, quick = false) {
@@ -249,10 +255,13 @@ function setupRace() {
       "   #" +
       numberFor(model, color) +
       `\n${track.laps} laps  ·  ${(track.lapLength / 1000).toFixed(2)} km each  ·  6 boats\n` +
-      (track.ocean
-        ? "Keep yellow to your left and orange to your right. Launch off crests at speed. Ease off before turns."
-        : "Pass between the marked pairs in order. Green on your left, red on your right.") +
-      " Set your throttle before GO. One boost for the whole race.",
+      (track === bahamas
+        ? "Blue on your left, pink on your right. Ease off for the right hairpin around the lighthouse."
+        : track.ocean
+          ? "Keep yellow to your left and orange to your right. Launch off crests at speed. Ease off before turns."
+          : "Pass between the marked pairs in order. Green on your left, red on your right.") +
+      (assist ? " Gold marks your gate. Pale blue previews the next." : "") +
+      " One boost per race.",
     {
       ["Difficulty · " + levels[level]]: () => {
         level = (level + 1) % 3;

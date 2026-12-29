@@ -47,7 +47,8 @@
     <main id="home">
       <nav id="courses" aria-label="Course">
         <button id="lanier">Lake Lanier</button
-        ><button id="cabo">Cabo San Lucas</button>
+        ><button id="cabo">Cabo San Lucas</button
+        ><button id="bahamas">Bahamas</button>
       </nav>
       <div id="tools">
         <button id="audio" aria-label="Toggle sound">
@@ -105,7 +106,12 @@
         </div>
         <canvas id="map" width="260" height="260"></canvas>
         <div id="guide"><b id="arrow"></b><span id="range"></span></div>
-        <div id="gate"></div>
+        <div id="preview" class="target" hidden></div>
+        <div id="gate" class="target" hidden></div>
+        <i id="port" class="pin" hidden></i
+        ><i id="starboard" class="pin" hidden></i>
+        <i id="nextPort" class="pin pale" hidden></i
+        ><i id="nextStarboard" class="pin pale" hidden></i>
         <div id="countdown"></div>
       </div>
       <div id="message"></div>

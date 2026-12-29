@@ -8,16 +8,24 @@ const map = $("map") as HTMLCanvasElement;
 const ctx = map.getContext("2d")!;
 const point = new Vector3();
 let last = -1;
+let lastPlayer: Race["player"] | undefined,
+  lastGate = -1;
 function mini(race: Race) {
-  if (Math.abs(race.elapsed - last) < 0.08) return;
+  const p = race.player;
+  if (
+    p === lastPlayer &&
+    lastGate === p.next &&
+    Math.abs(race.elapsed - last) < 0.08
+  )
+    return;
+  lastPlayer = p;
+  lastGate = p.next;
   last = race.elapsed;
   ctx.clearRect(0, 0, 260, 260);
   ctx.save();
   const { gates } = race.player.track;
-  ctx.translate(
-    race.player.track.ocean ? 121 : 96,
-    race.player.track.ocean ? 140 : 130,
-  );
+  const centerX = p.track.id === "bahamas" ? 132 : p.track.ocean ? 121 : 96;
+  ctx.translate(centerX, p.track.id === "cabo" ? 140 : 130);
   ctx.scale(0.198, 0.198);
   ctx.lineWidth = 18;
   ctx.strokeStyle = "#e5f8ffba";
@@ -27,6 +35,21 @@ function mini(race: Race) {
   ctx.closePath();
   ctx.stroke();
   const g = race.player.gate;
+  const preview = p.preview;
+  if (preview) {
+    ctx.globalAlpha = p.previewOpacity;
+    ctx.strokeStyle = "#c5f6ff";
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.moveTo(g.x, g.z);
+    ctx.lineTo(preview.x, preview.z);
+    ctx.stroke();
+    ctx.fillStyle = "#c5f6ff";
+    ctx.beginPath();
+    ctx.arc(preview.x, preview.z, 31, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
   ctx.fillStyle = "#ffba34";
   ctx.beginPath();
   ctx.arc(g.x, g.z, 37, 0, 2 * Math.PI);
@@ -39,11 +62,7 @@ function mini(race: Race) {
     ctx.fill();
   }
   ctx.translate(
-    clamp(
-      race.player.x,
-      race.player.track.ocean ? -540 : -417,
-      race.player.track.ocean ? 620 : 755,
-    ),
+    clamp(race.player.x, (13 - centerX) / 0.198, (247 - centerX) / 0.198),
     clamp(race.player.z, -590, 590),
   );
   ctx.rotate(race.player.yaw);
@@ -68,12 +87,9 @@ export function display(
   back: boolean,
 ) {
   const p = r.player;
-  const {
-    laps,
-    gates: { length: count },
-  } = p.track;
+
   $("rank").textContent = r.standings().indexOf(p) + 1 + "/6";
-  $("lap").textContent = "Lap " + p.lap + "/" + laps;
+  $("lap").textContent = "Lap " + p.lap + "/" + p.track.laps;
   $("time").textContent = clock(r.elapsed);
   map.hidden = !showMap;
   if (showMap) mini(r);
@@ -85,39 +101,112 @@ export function display(
     $("guide").style.color = signal.color;
     $("range").textContent = signal.label;
   }
-  const gate = p.gate;
-  const label = $("gate");
-  point
-    .set(
-      gate.x,
-      p.track.ocean ? 8 + p.track.wave(gate.x, gate.z, p.time) : 6,
-      gate.z,
-    )
-    .project(camera);
-  label.hidden =
-    !assist ||
-    back ||
-    !!r.countdown ||
-    point.z > 1 ||
-    point.z < 0 ||
-    Math.abs(point.x) > 0.92 ||
-    p.missed;
-  label.style.left = (point.x + 1) * 50 + "%";
-  label.style.top = clamp((1 - point.y) * 50, 28, 65) + "%";
-  label.textContent =
-    (p.next % count === 0
-      ? p.next === 0
-        ? "Start"
-        : p.next === count * laps
-          ? "Finish"
-          : "Lap " + (p.lap + 1)
-      : "Gate " + (1 + (p.next % count))) +
-    " · " +
-    Math.round(distance(p, gate)) +
-    " m";
+  drawTargets(r, camera, assist && !back && !r.countdown, showMap);
   $("countdown").textContent = r.countdown
     ? String(Math.ceil(r.countdown))
     : r.elapsed < 0.8
       ? "GO!"
       : "";
+}
+
+const targets = [$("gate"), $("preview")];
+const pins = [
+  [$("port"), $("starboard")],
+  [$("nextPort"), $("nextStarboard")],
+];
+function drawTargets(r: Race, camera: Camera, show: boolean, showMap: boolean) {
+  const p = r.player,
+    { buoys, wave, ocean, gates } = p.track;
+  let firstX = 0,
+    firstY = 0;
+  const mapEdge = showMap
+    ? clamp(innerHeight * 0.18, 74, 160) +
+      clamp(innerHeight * 0.038, 15, 44) +
+      8
+    : 0;
+  const mapBottom = mapEdge + clamp(innerHeight * 0.06 + 25, 56, 90);
+  const minY =
+    innerHeight > innerWidth
+      ? 0.25 * innerHeight
+      : Math.max(72, 0.17 * innerHeight);
+  let portX = -100,
+    starboardX = -100;
+  for (let i = 0; i < 2; i++) {
+    const label = targets[i],
+      gate = i ? p.preview : p.gate;
+    label.hidden = !show || p.missed || !gate;
+    for (const pin of pins[i]) pin.hidden = true;
+    if (label.hidden || !gate) continue;
+    const alpha = i ? p.previewOpacity : 1;
+    const h = ocean ? 7.3 : 6;
+    point.set(gate.x, h + wave(gate.x, gate.z, p.time), gate.z).project(camera);
+    // Off-screen turns keep a directional tab on the appropriate edge.
+    const outside = point.z > 1 || point.z < 0 || Math.abs(point.x) > 0.86;
+    const side = Math.sign(point.x) * (point.z > 1 ? -1 : 1);
+    const pad = i ? 55 : 74;
+    const x = outside
+      ? side < 0
+        ? pad
+        : innerWidth - pad
+      : clamp(((1 + point.x) * innerWidth) / 2, pad, innerWidth - pad);
+    let y = outside
+      ? 0.36 * innerHeight
+      : clamp(
+          (1 - point.y) * 0.5 * innerHeight - 10,
+          0.28 * innerHeight,
+          0.46 * innerHeight,
+        );
+    const projectedY = ((1 - point.y) * innerHeight) / 2;
+    const overMap = showMap && x < mapEdge + pad;
+    if (overMap) y = Math.max(y, mapBottom + 32);
+    if (i && Math.abs(firstX - x) < 134 && Math.abs(firstY - y) < 44) {
+      const above = firstY - 44;
+      y = above > minY && !overMap ? above : firstY + 44;
+    }
+    if (!i) {
+      firstX = x;
+      firstY = y;
+    }
+    label.style.left = x + "px";
+    label.style.top = y + "px";
+    label.style.opacity = String(alpha);
+    label.dataset.edge = outside
+      ? side < 0
+        ? "left"
+        : "right"
+      : overMap || y > projectedY + 18
+        ? "up"
+        : "";
+    label.textContent =
+      p.gateName(i) + (i ? "" : " · " + Math.round(distance(p, gate)) + " m");
+    // Mark both physical ends of each gate, even if its center is off camera.
+    for (let j = 0; j < 2; j++) {
+      const pin = pins[i][j];
+      const [bx, bz] = buoys[((p.next + i) % gates.length) * 2 + j];
+      point.set(bx, h + wave(bx, bz, p.time), bz).project(camera);
+      const px = ((1 + point.x) * innerWidth) / 2,
+        py = ((1 - point.y) * innerHeight) / 2;
+      if (
+        (i === 1 &&
+          Math.min(Math.abs(px - portX), Math.abs(px - starboardX)) < 16) ||
+        (showMap && px < mapEdge && py < mapBottom + 12) ||
+        point.z < 0 ||
+        point.z > 1 ||
+        Math.abs(point.x) > 0.98 ||
+        py < innerHeight * 0.16 ||
+        py > innerHeight * 0.64 ||
+        (Math.abs(px - firstX) < 72 && Math.abs(py - firstY) < 32) ||
+        (Math.abs(px - x) < pad && Math.abs(py - y) < 32)
+      )
+        continue;
+      if (!i) {
+        if (j === 0) portX = px;
+        else starboardX = px;
+      }
+      pin.hidden = false;
+      pin.style.left = px + "px";
+      pin.style.top = py + "px";
+      pin.style.opacity = String(alpha);
+    }
+  }
 }

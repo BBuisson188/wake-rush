@@ -157,8 +157,34 @@ test(
       { timeout: 90000 },
     );
     await cold.keyboard.up("w");
+    await cold.waitForSelector("#preview");
+    assert.match(await cold.textContent("#gate"), /Start/);
+    assert.equal(await cold.textContent("#preview"), "Gate 2");
     await cold.tap("#boost");
     await cold.waitForSelector("#boost:disabled");
+    await cold.tap("#pauseBtn");
+    await cold.getByText("Main menu", { exact: true }).tap();
+    await cold.waitForSelector("#offline.ready");
+    await cold.tap("#bahamas");
+    await cold.tap("#quick");
+    assert.match(await cold.textContent("#panel"), /hairpin/);
+    await cold.getByText("Start race", { exact: true }).tap();
+    await cold.getByText("Lap 1/3", { exact: true }).waitFor();
+    await cold.waitForFunction(
+      () =>
+        !document.querySelector("#preview").hidden &&
+        Number(document.querySelector("#preview").style.opacity) > 0.5,
+      null,
+      { timeout: 90000 },
+    );
+    const rect = await cold.locator("#gate").boundingBox();
+    const previewBox = await cold.locator("#preview").boundingBox();
+    assert.ok(previewBox.y + previewBox.height < rect.y);
+    await cold.keyboard.down("b");
+    await cold.waitForSelector("#preview", { state: "hidden" });
+    assert.ok(await cold.isHidden("#gate"));
+    await cold.keyboard.up("b");
+    await cold.waitForSelector("#gate");
     await cold.tap("#pauseBtn");
     await cold.getByText("Main menu", { exact: true }).tap();
     await cold.waitForSelector("#offline.ready");

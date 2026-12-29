@@ -4,7 +4,9 @@ import { Markers } from "./markers";
 import { Race } from "./race";
 import { landscape } from "./models";
 import { Drive } from "./drive";
-import { clamp, cabo, lanier } from "./lake";
+import { clamp, cabo, lanier, bahamas, type Track } from "./lake";
+import { shoals, tropics } from "./tropics";
+import { swellScale } from "./exuma";
 import { swells } from "./ocean";
 import { headlands } from "./headlands";
 
@@ -36,7 +38,7 @@ void main(){
 }`;
 const waterVert = `
 uniform float t;
-uniform bool sea;
+uniform bool sea,tropical;
 varying vec2 slope;
 varying vec3 wp;
 varying vec4 clip;
@@ -54,15 +56,15 @@ void main(){
      )
      .join("\n")}
    float fade=1.-smoothstep(175.,550.,distance(wp.xz,cameraPosition.xz));
-   wp.y=h*fade;slope*=fade;
+   if(tropical)fade*=${swellScale};wp.y=h*fade;slope*=fade;
  }else wp.y=(.13*sin(.31*x+.42*z+2.*t)+.075*sin(.53*x-.71*z+2.6*t)+.045*cos(1.2*x+.77*z-3.*t))*(1.-smoothstep(24.,72.,distance(wp.xz,cameraPosition.xz)));
  gl_Position=clip=projectionMatrix*viewMatrix*vec4(wp,1.);
 }`;
 const waterFrag = `
-uniform sampler2D grain,mirror;
+uniform sampler2D grain,mirror,depthMap;
 uniform float t;
 uniform vec3 hull;
-uniform bool sea;
+uniform bool sea,tropical;
 varying vec2 slope;
 varying vec3 wp;
 varying vec4 clip;
@@ -82,7 +84,16 @@ void main(){
    float face=clamp(.28+.1*wp.y+.24*n.y+1.4*dot(slope,vec2(.62,.78)),0.,1.);
    c=mix(vec3(.008,.125,.315),vec3(.015,.61,.74),face);
  }
- c=mix(c,ref,.16+.80*fres);
+ if(tropical){
+   float depth=texture2D(depthMap,p/2048.+.5).r;
+   float shoal=depth+.11*n.x+.08*n.y;
+   float light=texture2D(grain,p*.0018+t*.001).g;
+   vec3 channel=mix(vec3(.005,.32,.56),vec3(.008,.87,.83),.36+.42*light-.33*shoal+.11*wp.y);
+   c=mix(vec3(.53,.985,.86),channel,smoothstep(.0,.65,shoal));
+   c+=.1*n.x+.07*n.y;
+   c=mix(c,ref,.055+.66*fres);
+   c+=.33*(1.-smoothstep(.02,.11,shoal));
+ }else c=mix(c,ref,.16+.80*fres);
  vec3 r=reflect(-eye,N);
  float spec=max(0.,dot(r,normalize(vec3(-.55,.43,-.75))));
  c+=vec3(1.,.96,.8)*(pow(spec,38.)*.3+pow(spec,270.)*2.);
@@ -225,7 +236,9 @@ export class View {
   oceanMarkers = new Markers(cabo);
   coast = headlands(this.grain);
   lake = landscape();
-  captured = false;
+  isles = tropics();
+  cayMarkers = new Markers(bahamas);
+  current?: Track;
   lift = 0;
   fleet = Array.from({ length: 5 }, () => ({
     mesh: powerboat(this.probe.texture),
@@ -237,6 +250,8 @@ export class View {
     hull: { value: new T.Vector3() },
     t: { value: 0 },
     sea: { value: false },
+    tropical: { value: false },
+    depthMap: { value: shoals() },
   };
   heading = 0;
   distance = 0;
@@ -263,8 +278,10 @@ export class View {
     for (const f of this.fleet) s.add(f.mesh, f.wake.mesh);
     s.add(
       sky,
+      this.isles,
       this.coast,
       this.oceanMarkers.mesh,
+      this.cayMarkers.mesh,
       trees,
       land,
       this.markers.mesh,
@@ -305,6 +322,7 @@ export class View {
       this.boat,
       this.markers.mesh,
       this.oceanMarkers.mesh,
+      this.cayMarkers.mesh,
       this.wake.spray,
       this.wake.mesh,
       ...this.fleet.flatMap((f) => [f.mesh, f.wake.mesh]),
@@ -341,21 +359,29 @@ export class View {
     const v = clamp(d.speed / 42),
       pull = v + (d.boost ? 0.4 : 0);
     const sea = d.track.ocean;
-    if (!this.captured || sea !== this.uniforms.sea.value) {
-      this.captured = true;
+    const tropical = d.track.id === bahamas.id;
+    if (this.current !== d.track) {
+      this.current = d.track;
+      this.uniforms.tropical.value = tropical;
+      this.isles.visible = tropical;
       this.uniforms.sea.value = sea;
-      this.coast.visible = sea;
+      this.coast.visible = d.track.id === cabo.id;
       this.lake.forEach((m) => (m.visible = !sea));
       this.captureCoast();
       this.frame = 0;
     }
-    const markers = sea ? this.oceanMarkers : this.markers;
+    const markers = tropical
+      ? this.cayMarkers
+      : sea
+        ? this.oceanMarkers
+        : this.markers;
     this.markers.mesh.visible = !sea && !menu;
-    this.oceanMarkers.mesh.visible = sea && !menu;
+    this.oceanMarkers.mesh.visible = d.track.id === cabo.id && !menu;
+    this.cayMarkers.mesh.visible = tropical && !menu;
     const time = menu && sea ? t * 0.31 : t;
     this.uniforms.t.value = time;
     const turn = menu && sea ? -2.14 : d.yaw;
-    const displayZ = menu && sea ? 160 : d.z;
+    const displayZ = menu && sea ? (tropical ? 92 : 160) : d.z;
     this.uniforms.hull.value.set(d.x, turn, displayZ);
     dress(boat, d.model, d.color);
     boat.position.set(

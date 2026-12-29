@@ -2,6 +2,9 @@
 
 Record each meaningful deployed game change here, with the actual build ID and concise user-facing release notes. Generate the in-game What's New from the same source where practical. Do not label a change deployed until the release has actually succeeded.
 
+## 0.4 — Bahamas
+Race three laps through the Exuma cays. Follow blue buoys on the left and pink on the right. Ease off before Gate 6 for the lighthouse hairpin. On every course, gold marks the gate to cross and pale blue previews the next one. Look for a side arrow if the turn is out of view.
+
 ## 0.3 — Cabo San Lucas
 Try Free Ride at full throttle toward the arch. Launch off Pacific swells, ease off before turns and watch for spray on landing. Race five rivals over two 3.28 km laps with yellow buoys on your left and orange on your right. Switch courses or check for updates on the title screen.
 

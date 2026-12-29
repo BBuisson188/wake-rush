@@ -36,3 +36,11 @@ The simulator and shader both use the swell parameters in `src/ocean.ts`. The au
 ## Updates
 
 While connected, tap **Check for updates** on the title screen. Downloads are verified before switching builds. A running race or ride continues until you return to the menu. On versions before 0.3, tap the offline status to request a check. Verify the running build in the lower right and wait for **Offline Ready** before disconnecting.
+
+## Bahamas and gate previews
+
+Select **Bahamas** above the title. Free Ride uses the same cays and channels as the three-lap race. Each 4.15 km lap passes 22 gates. Both buoys carry the gate number, with blue on the left and pink on the right. Ease off as you approach Gate 6. Turn right around the lighthouse through Gate 7 and aim back along the other side of the island through Gate 8.
+
+In Quick Race on every course, gold shows the gate to cross, including the distance to its center. A lighter blue marker fades in for the following gate. Watch the edges for directions to gates outside the camera view. If you miss a gate, follow the return arrow to approach it again. The course still requires a forward crossing. Use **Controls → Gate & turn hints** to hide the on-water labels.
+
+The island mesh, shallow-water texture and collision checks share the footprint data in `src/exuma.ts`. The shader samples the depth texture and scales the Pacific swells to match the calmer racing surface. The complete 0.4 build occupies about 0.75 MB before transfer compression.

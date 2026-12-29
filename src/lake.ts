@@ -1,3 +1,4 @@
+import { chop, beached } from "./exuma.ts";
 import { ocean, reef } from "./ocean.ts";
 // Elliptic wooded islands. Each course owns its gate geometry and marker style.
 export const islands = [
@@ -49,6 +50,7 @@ const lanierPath = [
   [-225, 233],
   [-83, 141],
 ];
+// Optional third and fourth coordinates set gate half-width and the lighthouse turn cue.
 function circuit(points: number[][], width: number) {
   const path = points.map(([x, z]) => ({ x, z }));
   const gates = path.map((p, i) => {
@@ -63,7 +65,8 @@ function circuit(points: number[][], width: number) {
       bend,
       dx: Math.sin(yaw),
       dz: -Math.cos(yaw),
-      width,
+      width: points[i][2] ?? width,
+      hairpin: Boolean(points[i][3]),
       length: distance(prev, p),
     };
   });
@@ -116,6 +119,43 @@ export const cabo = {
   blocked: reef,
   ocean: true,
 };
+export const bahamas = {
+  ...circuit(
+    [
+      [0, 0, 43],
+      [0, -168],
+      [-132, -294],
+      [-60, -450],
+      [185, -450],
+      [372, -450, 35, 1],
+      [450, -372, 35, 1],
+      [372, -294],
+      [186, -294],
+      [142, -134],
+      [330, -60],
+      [442, 93],
+      [292, 228],
+      [362, 397],
+      [147, 470],
+      [-36, 347],
+      [-212, 478],
+      [-427, 374],
+      [-475, 165],
+      [-329, 72],
+      [-190, 206],
+      [0, 165],
+    ],
+    35,
+  ),
+  name: "Bahamas",
+  region: "Exuma",
+  id: "bahamas",
+  laps: 3,
+  wave: chop,
+  blocked: beached,
+  ocean: true,
+};
+export const courses = [lanier, cabo, bahamas];
 export type Track = typeof lanier;
 export const markerStyle = {
   letter: "C",

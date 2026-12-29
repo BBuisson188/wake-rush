@@ -454,8 +454,7 @@ dialog .cta {
   position: absolute;
 }
 #timing,
-#guide,
-#gate {
+#guide {
   background: #052236d9;
   border-radius: 10px;
   font-size: clamp(12px, 2.2vh, 19px);
@@ -504,20 +503,61 @@ dialog .cta {
   line-height: 1;
   margin-right: 8px;
 }
-#gate {
+
+.target {
+  --tone: #ffc544;
   transform: translate(-50%, -100%);
-  padding: 4px 9px;
-  font-size: clamp(11px, 1.8vh, 17px);
-  color: #ffe4a8;
+  border: 2px solid #092c42;
+  border-radius: 8px;
+  padding: 4px 10px;
+  background: var(--tone);
+  color: #052038;
+  box-shadow: 0 2px 6px #00182d55;
+  font:
+    800 clamp(13px, 2vh, 17px)/1.15 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  text-shadow: none;
   white-space: nowrap;
 }
-#gate:after {
+#preview {
+  --tone: #c6f5ff;
+  padding: 3px 8px;
+  font-size: clamp(12px, 1.8vh, 15px);
+}
+.target:after,
+.pin {
   content: "";
   position: absolute;
+  left: 50%;
   top: 100%;
-  left: calc(50% - 9px);
-  border: 9px solid transparent;
-  border-top-color: #ffc448;
+  width: 0;
+  height: 0;
+  border: 8px solid transparent;
+  border-bottom: none;
+  border-top: 10px solid var(--tone, #ffc544);
+  transform: translateX(-50%);
+  filter: drop-shadow(0 2px 1px #052238);
+}
+.target[data-edge="right"]:after {
+  left: 100%;
+  top: 50%;
+  transform: translate(-20%, -50%) rotate(-90deg);
+}
+.target[data-edge="left"]:after {
+  left: 0;
+  top: 50%;
+  transform: translate(-80%, -50%) rotate(90deg);
+}
+.pin {
+  transform: translate(-50%, -125%);
+  filter: drop-shadow(0 1px 2px #002137);
+}
+.pale {
+  --tone: #c6f5ff;
+  border-width: 6px;
+  border-bottom: none;
+  border-top-width: 8px;
 }
 #countdown {
   top: 36%;
@@ -542,7 +582,7 @@ dialog .cta {
   font-size: clamp(28px, 5.2vh, 50px);
 }
 #hud.racing #message {
-  top: 15%;
+  top: 60%;
 }
 #panel article {
   font-variant-numeric: tabular-nums;
@@ -745,5 +785,47 @@ dialog .cta {
   }
   #update {
     padding: 0 6px;
+  }
+}
+
+@media (max-width: 590px) {
+  #courses {
+    top: 10px;
+    padding: 2px;
+  }
+  #courses button {
+    font-size: 10px;
+    padding: 0 8px;
+    height: 35px;
+  }
+  #tools {
+    top: 10px;
+    gap: 4px;
+  }
+  #tools button {
+    width: 38px;
+    height: 38px;
+  }
+}
+@media (max-width: 370px) {
+  #courses button {
+    padding: 0 5px;
+    font-size: 9px;
+  }
+}
+
+.target[data-edge="up"]:after {
+  top: 0;
+  transform: translate(-50%, -100%) rotate(180deg);
+}
+@media (max-height: 480px) {
+  #guide {
+    padding: 4px 7px;
+  }
+  .target {
+    padding: 3px 6px;
+  }
+  #map {
+    width: clamp(62px, 18vh, 74px);
   }
 }

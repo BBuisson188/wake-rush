@@ -39,7 +39,7 @@ All are original fictional navigable routes inspired by real locations rather th
 |---|---|---|---|---|
 | Lake Lanier | Beginner | 3 laps | Sunny summer | Speed, cornering, wooded island/dock avoidance |
 | Cabo San Lucas | Advanced | 2 laps | Sunny, substantial ocean swell | Wave jumps, speed, landings around rocky formations |
-| Bahamas | Intermediate | 3 laps | Sunny brilliant turquoise water | Sandbars, narrow passages, long straights |
+| Bahamas | Technical | 3 laps | Sunny brilliant turquoise water | Tight corners, sandbars, lighthouse hairpin |
 | Grand Canyon | Expert | One long point-to-point race, **no laps** | Bright sun and dramatic shadows | Technical steering in weaving canyon corridors |
 | Cape San Blas | Intermediate/advanced | 3 laps (tunable to 2 if needed) | Sunny, mixed calm and rough water | Choose boat and throttle for two very different water environments |
 
@@ -154,3 +154,10 @@ Sound is crucial: distinct engine tones with throttle/RPM and speed response; re
 - Free Ride and Quick Race share a course selector. Cabo opens first on upgrade. Subsequent launches restore the last course. Records are independent per course, boat and difficulty.
 - Two 3.28 km laps pass through a wide arch on the first straight. Fifteen gates use large, floating yellow port and orange starboard buoys. The route gives the full field room to jump and land between the pillars.
 - Three intersecting Pacific swells drive the visible mesh, buoy heights and boat motion. The hull follows the moving surface at low speed. At speed it can carry its upward velocity over a crest. Gravity brings it down, and impact speed relative to the water controls splash and speed loss. A jumping boat loses turning authority and can clear another hull. Lake Lanier retains its calm-water handling.
+
+## Bahamas implementation decisions · 0.4
+
+- Exuma is a technical circuit with 22 gates per 4.15 km lap, three laps and a 180-degree clockwise hairpin around a striped lighthouse at gates 6–8. Most openings are 70 m across, with an 86 m start. Paired blue and pink buoys share the gate number.
+- White sand, palms and turquoise shallows indicate the cays. Swell amplitude is 39% of Cabo's so steering and throttle timing matter more than airtime.
+- Every course previews two gates in Quick Race. The required gate is gold with distance. The following gate fades in pale blue, with an edge indicator outside the camera view. The minimap shows both. Crossing in order still determines progress. Recovery takes priority after a miss, and previews stop at the final finish.
+- First launch defaults to Bahamas. Existing players keep their previous course selection.

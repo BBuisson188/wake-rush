@@ -5,7 +5,7 @@ type Point = [number, number, number];
 const white = 0xfff8e8,
   ink = 0x101f32;
 // Bake opaque surfaces into a vertex-colour mesh, including repeated small fittings.
-class Batch {
+export class Batch {
   p: number[] = [];
   c: number[] = [];
   tri(color: number, a: Point, b: Point, d: Point) {

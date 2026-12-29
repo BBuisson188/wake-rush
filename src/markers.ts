@@ -1,5 +1,5 @@
 import * as T from "three";
-import { markerStyle, Moorings, type Track } from "./lake";
+import { bahamas, markerStyle, Moorings, type Track } from "./lake";
 
 // Each post has a row in a single atlas, repeated around the post so it
 // remains readable from either approach. Animate pivots without extra draws.
@@ -11,36 +11,53 @@ export class Markers {
   constructor(track: Track) {
     this.track = track;
     const { buoys, ocean } = track;
-    const style = ocean
-      ? { letter: "B", port: "#fbb60d", starboard: "#ee4709" }
-      : markerStyle;
+    const isCay = track.id === bahamas.id;
+    const style = isCay
+      ? { letter: "", port: "#0062ff", starboard: "#ff126a" }
+      : ocean
+        ? { letter: "B", port: "#fbb60d", starboard: "#ee4709" }
+        : markerStyle;
     const canvas = document.createElement("canvas");
-    canvas.width = 192;
-    canvas.height = 256 * buoys.length;
+    // Keep atlases compact and within mobile texture size limits even on long circuits.
+    canvas.width = 120;
+    canvas.height = 160 * buoys.length;
     const c = canvas.getContext("2d")!;
-    const profile = ocean
+    c.scale(120 / 192, 160 / 256);
+    const profile = isCay
       ? [
-          [-1.8, 1.4],
-          [0.45, 2.1],
-          [0.74, 2.15],
-          [0.93, 1.96],
-          [1.24, 1.82],
-          [1.5, 1.79],
-          [6.6, 1.06],
-          [7.2, 0.76],
-          [7.3, 0],
+          [-1, 1.8],
+          [0.35, 2.25],
+          [0.75, 2.25],
+          [1.2, 1.45],
+          [1.5, 1.35],
+          [1.8, 1.35],
+          [6, 1.35],
+          [6.6, 1.12],
+          [7, 0],
         ]
-      : [
-          [-0.65, 0.84],
-          [0.21, 1.08],
-          [0.48, 1.08],
-          [0.63, 0.28],
-          [1.65, 0.25],
-          [1.68, 0.85],
-          [5.86, 0.85],
-          [5.96, 0.8],
-          [5.96, 0],
-        ];
+      : ocean
+        ? [
+            [-1.8, 1.4],
+            [0.45, 2.1],
+            [0.74, 2.15],
+            [0.93, 1.96],
+            [1.24, 1.82],
+            [1.5, 1.79],
+            [6.6, 1.06],
+            [7.2, 0.76],
+            [7.3, 0],
+          ]
+        : [
+            [-0.65, 0.84],
+            [0.21, 1.08],
+            [0.48, 1.08],
+            [0.63, 0.28],
+            [1.65, 0.25],
+            [1.68, 0.85],
+            [5.86, 0.85],
+            [5.96, 0.8],
+            [5.96, 0],
+          ];
     const geo = new T.LatheGeometry(
       profile.map(([y, w]) => new T.Vector2(w, y)),
       24,
@@ -67,12 +84,12 @@ export class Markers {
       c.fillRect(0, 199, 192, 8);
       c.fillRect(0, 242, 192, 5);
       if (ocean) {
-        c.fillStyle = "#061f34";
+        c.fillStyle = isCay ? "#fff" : "#061f34";
         c.fillRect(0, 154, 192, 14);
       }
       c.textAlign = "center";
       c.font = "900 97px Arial";
-      c.fillText(String(i + 1), 96, 115, 122);
+      c.fillText(String((isCay ? Math.floor(i / 2) : i) + 1), 96, 115, 122);
       c.font = "900 73px Arial";
       if (!ocean) c.fillText(style.letter, 96, 184);
       c.restore();

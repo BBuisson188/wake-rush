@@ -170,5 +170,5 @@ Sound is crucial: distinct engine tones with throttle/RPM and speed response; re
 
 ## Navigation and whitewater changes · 0.6
 
-- Cape San Blas places the gold and pale blue signs above the lights. The large arrow and text show the passing side. Red means pass left, green means pass right. Distance measures the remaining approach to the crossing plane. A missed crossing still gets a recovery arrow. Paired gates elsewhere keep their centered targets.
+- As of 0.6.1, Cape San Blas keeps the signs in two steady rows above the water. They follow the lights horizontally. A compact translucent arrow and mark number preview the next pass above the gold sign. The large arrow and text show the passing side. Red means pass left, green means pass right. Distance measures the remaining approach to the crossing plane. A missed crossing still gets a recovery arrow. Paired gates elsewhere keep their centered targets.
 - Grand Canyon retains its sharp bends and wide passing pools. The five chutes narrow to 32, 26, 20, 24 and 20 metres of usable water, matching the buoy spacing. Short breaking crests rock the hull while the prop stays in the water. Eddies change the heading of even a well-aligned boat. Angled entries amplify the lateral push and bow rotation.

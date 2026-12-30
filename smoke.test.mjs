@@ -206,9 +206,29 @@ test(
         });
         await cold.waitForSelector('#preview[data-pass="right"]');
         assert.match(await cold.textContent("#gate"), /Pass left.*Start/s);
-        assert.match(await cold.textContent("#preview"), /Pass right.*Mark 3/s);
-        // Start buoy 2 is well to starboard. The old gate centre was at x=512.
-        assert.ok((await cold.locator("#gate").boundingBox()).x > 700);
+        assert.equal(await cold.textContent("#preview"), "Mark 3");
+        assert.match(
+          await cold.getAttribute("#preview", "aria-label"),
+          /Pass right.*Mark 3/s,
+        );
+        await cold.waitForFunction(
+          () => Number(document.querySelector("#preview").style.opacity) > 0.25,
+        );
+        const current = await cold.locator("#gate").boundingBox();
+        const next = await cold.locator("#preview").boundingBox();
+        const controls = await cold.locator("#actions").boundingBox();
+        // At the start the red light is to starboard, below the camera controls.
+        assert.ok(current.x > 700 && current.y > controls.y + controls.height);
+        assert.ok(current.y + current.height < 768 * 0.18);
+        assert.ok(next.y + next.height + 6 < current.y);
+        assert.ok(
+          next.width * next.height < current.width * current.height * 0.5,
+        );
+        assert.ok(
+          await cold
+            .locator("#preview")
+            .evaluate((el) => Number(el.style.opacity) < 0.58),
+        );
         assert.ok(await cold.isHidden("#port"));
         assert.ok(await cold.isHidden("#guide"));
       }

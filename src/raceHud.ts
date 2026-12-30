@@ -137,6 +137,39 @@ const pins = [
   [$("port"), $("starboard")],
   [$("nextPort"), $("nextStarboard")],
 ];
+// Reserve two rows in the sky. Follow each light horizontally without
+// bouncing with the camera or pushing a stacked sign down over the water.
+function capeSign(
+  label: HTMLElement,
+  preview: boolean,
+  px: number,
+  behind: boolean,
+) {
+  const edge = clamp(innerHeight * 0.038, 15, 44);
+  const half = preview ? 38 : 57;
+  const left = edge + clamp(innerHeight * 0.21, 126, 192) + 8;
+  const buttons = innerWidth > innerHeight ? 164 : 128;
+  const right = edge + buttons + 8;
+  const row = Math.ceil(
+    Math.max(90, innerHeight * 0.165, innerHeight >= 600 ? edge + 98 : 0),
+  );
+  const bottom = row - (preview ? 53 : 0);
+  // On tablets there is space for the gold sign beneath the camera controls.
+  const clearButtons = bottom - (preview ? 24 : 40) >= edge + 54;
+  const minX = left + half;
+  const maxX = innerWidth - half - (clearButtons ? 8 : right);
+  const x =
+    minX > maxX
+      ? innerWidth / 2
+      : clamp(behind ? (px < innerWidth / 2 ? 0 : innerWidth) : px, minX, maxX);
+  const offset = px - x;
+  const tip = half - 10;
+  label.dataset.edge = behind || Math.abs(offset) > tip ? "off" : "";
+  label.style.setProperty("--tip", clamp(offset, -tip, tip) + "px");
+  label.style.left = x + "px";
+  label.style.top = bottom + "px";
+}
+
 function drawTargets(r: Race, camera: Camera, show: boolean, showMap: boolean) {
   const p = r.player,
     { buoys, wave, ocean, gates } = p.track;
@@ -168,48 +201,30 @@ function drawTargets(r: Race, camera: Camera, show: boolean, showMap: boolean) {
       point.set(bx, 10.7 + wave(bx, bz, p.time), bz).project(camera);
       const behind = point.z > 1 || point.z < 0;
       const px = ((1 + point.x * (behind ? -1 : 1)) * innerWidth) / 2;
-      const py = ((1 - point.y) * innerHeight) / 2;
-      const pad = 66;
-      const off = behind || px < 0 || px > innerWidth;
-      // Near the map, offset the sign just enough to keep the tip on the light.
-      const nearMap = showMap && px >= mapEdge && px < mapEdge + pad;
-      const x = off
-        ? px < innerWidth / 2
-          ? pad
-          : innerWidth - pad
-        : clamp(px, nearMap ? mapEdge + pad : pad, innerWidth - pad);
-      const underMap = showMap && x < mapEdge + pad;
-      const low = underMap
-        ? mapBottom + 50
-        : x > innerWidth - 245
-          ? clamp(innerHeight * 0.12 + 48, 96, 144)
-          : 52;
-      let y = off
-        ? Math.max(low, innerHeight * 0.36)
-        : clamp(py - 14, low, Math.max(low, innerHeight * 0.55));
-      if (i && Math.abs(firstX - x) < 128 && Math.abs(firstY - y) < 56) {
-        y = firstY - 56 >= low ? firstY - 56 : firstY + 56;
-      }
-      if (!i) {
-        firstX = x;
-        firstY = y;
-      }
+      capeSign(label, !!i, px, behind);
       const pass = gate.side === 1 ? "left" : "right";
+      const name = p.gateName(i);
       label.dataset.pass = pass;
-      label.dataset.edge = off ? "off" : py < y ? "up" : "";
-      label.style.setProperty("--tip", clamp(px - x, -50, 50) + "px");
-      label.style.left = x + "px";
-      label.style.top = y + "px";
-      label.style.opacity = String(alpha);
-      label.textContent =
-        "Pass " +
-        pass +
-        "\n" +
-        p.gateName(i) +
-        (i ? "" : " · " + Math.ceil(-depth(p, gate)) + " m");
+      label.style.opacity = String(i ? alpha * 0.62 : 1);
+      if (i) {
+        label.textContent = name;
+        label.setAttribute("aria-label", "Pass " + pass + " · " + name);
+      } else {
+        label.textContent =
+          "Pass " +
+          pass +
+          "\n" +
+          name +
+          " · " +
+          Math.ceil(-depth(p, gate)) +
+          " m";
+      }
       continue;
     }
-    delete label.dataset.pass;
+    if (label.dataset.pass) {
+      delete label.dataset.pass;
+      label.removeAttribute("aria-label");
+    }
     const h = p.track.linear ? 5 : ocean ? 7.3 : 6;
     point.set(gate.x, h + wave(gate.x, gate.z, p.time), gate.z).project(camera);
     // Off-screen turns keep a directional tab on the appropriate edge.

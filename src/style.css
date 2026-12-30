@@ -884,12 +884,11 @@ dialog .cta {
 }
 
 /* Cape passing signs. The large arrow points to the clear side of the light. */
-.target[data-pass],
-#preview[data-pass] {
-  width: 122px;
-  padding: 5px 6px;
+.target[data-pass] {
+  width: 114px;
+  padding: 3px 5px;
   font-size: 11px;
-  line-height: 1.25;
+  line-height: 1.15;
   white-space: pre;
   text-align: center;
 }
@@ -899,8 +898,8 @@ dialog .cta {
 .target[data-pass]::before {
   content: "";
   position: absolute;
-  width: 24px;
-  height: 21px;
+  width: 20px;
+  height: 17px;
   top: 50%;
   left: 6px;
   transform: translateY(-50%);
@@ -915,13 +914,11 @@ dialog .cta {
     46% 100%
   );
 }
-.target[data-pass="left"],
-#preview[data-pass="left"] {
-  padding-left: 35px;
+.target[data-pass="left"] {
+  padding-left: 29px;
 }
-.target[data-pass="right"],
-#preview[data-pass="right"] {
-  padding-right: 35px;
+.target[data-pass="right"] {
+  padding-right: 29px;
 }
 .target[data-pass="right"]::before {
   left: auto;
@@ -933,4 +930,29 @@ dialog .cta {
 }
 .target[data-edge="off"]::after {
   display: none;
+}
+
+#preview[data-pass] {
+  width: 76px;
+  padding: 4px;
+  border-width: 1px;
+  box-shadow: none;
+  font-size: 12px;
+}
+#preview[data-pass]::first-line {
+  font-size: 12px;
+}
+#preview[data-pass]::before {
+  width: 15px;
+  height: 13px;
+}
+#preview[data-pass="left"] {
+  padding-left: 22px;
+}
+#preview[data-pass="right"] {
+  padding-right: 22px;
+}
+#preview[data-pass]::after {
+  border-width: 6px;
+  border-bottom: 0;
 }

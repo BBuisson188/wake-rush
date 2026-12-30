@@ -1,7 +1,7 @@
 import { palette } from "./fleet";
 import { Vector3, type Camera } from "three";
 import { distance, clamp } from "./lake";
-import { Race, clock, guidance } from "./race";
+import { Race, clock, guidance, depth } from "./race";
 
 const $ = (id: string) => document.getElementById(id)!;
 const map = $("map") as HTMLCanvasElement;
@@ -59,13 +59,19 @@ function mini(race: Race) {
     ctx.stroke();
     ctx.fillStyle = "#c5f6ff";
     ctx.beginPath();
-    ctx.arc(preview.x, preview.z, 31, 0, 2 * Math.PI);
+    const [x, z] = p.track.single
+      ? p.track.buoys[(p.next + 1) % gates.length]
+      : [preview.x, preview.z];
+    ctx.arc(x, z, 31, 0, 2 * Math.PI);
     ctx.fill();
     ctx.globalAlpha = 1;
   }
   ctx.fillStyle = "#ffba34";
   ctx.beginPath();
-  ctx.arc(g.x, g.z, 37, 0, 2 * Math.PI);
+  const [x, z] = p.track.single
+    ? p.track.buoys[p.next % gates.length]
+    : [g.x, g.z];
+  ctx.arc(x, z, 37, 0, 2 * Math.PI);
   ctx.fill();
   for (const b of race.boats) {
     if (b.finish || !b.id) continue;
@@ -108,7 +114,9 @@ export function display(
   $("time").textContent = clock(r.elapsed);
   map.hidden = !showMap;
   if (showMap) mini(r);
-  const signal = guidance(p);
+  // At the Cape a pass-left instruction often precedes a right turn.
+  // Only show a separate steering arrow if the player needs to recover.
+  const signal = p.track.single && !p.missed ? null : guidance(p);
   $("guide").hidden = !signal || !assist || back || !!r.countdown;
   if (signal) {
     $("arrow").textContent = signal.icon;
@@ -153,7 +161,56 @@ function drawTargets(r: Race, camera: Camera, show: boolean, showMap: boolean) {
     for (const pin of pins[i]) pin.hidden = true;
     if (label.hidden || !gate) continue;
     const alpha = i ? p.previewOpacity : 1;
-    const h = p.track.single ? 11 : p.track.linear ? 5 : ocean ? 7.3 : 6;
+    if (p.track.single) {
+      // Anchor to the lantern. Count down to the crossing plane, which
+      // reaches zero even when passing far to the outside of the mark.
+      const [bx, bz] = buoys[(p.next + i) % gates.length];
+      point.set(bx, 10.7 + wave(bx, bz, p.time), bz).project(camera);
+      const behind = point.z > 1 || point.z < 0;
+      const px = ((1 + point.x * (behind ? -1 : 1)) * innerWidth) / 2;
+      const py = ((1 - point.y) * innerHeight) / 2;
+      const pad = 66;
+      const off = behind || px < 0 || px > innerWidth;
+      // Near the map, offset the sign just enough to keep the tip on the light.
+      const nearMap = showMap && px >= mapEdge && px < mapEdge + pad;
+      const x = off
+        ? px < innerWidth / 2
+          ? pad
+          : innerWidth - pad
+        : clamp(px, nearMap ? mapEdge + pad : pad, innerWidth - pad);
+      const underMap = showMap && x < mapEdge + pad;
+      const low = underMap
+        ? mapBottom + 50
+        : x > innerWidth - 245
+          ? clamp(innerHeight * 0.12 + 48, 96, 144)
+          : 52;
+      let y = off
+        ? Math.max(low, innerHeight * 0.36)
+        : clamp(py - 14, low, Math.max(low, innerHeight * 0.55));
+      if (i && Math.abs(firstX - x) < 128 && Math.abs(firstY - y) < 56) {
+        y = firstY - 56 >= low ? firstY - 56 : firstY + 56;
+      }
+      if (!i) {
+        firstX = x;
+        firstY = y;
+      }
+      const pass = gate.side === 1 ? "left" : "right";
+      label.dataset.pass = pass;
+      label.dataset.edge = off ? "off" : py < y ? "up" : "";
+      label.style.setProperty("--tip", clamp(px - x, -50, 50) + "px");
+      label.style.left = x + "px";
+      label.style.top = y + "px";
+      label.style.opacity = String(alpha);
+      label.textContent =
+        "Pass " +
+        pass +
+        "\n" +
+        p.gateName(i) +
+        (i ? "" : " · " + Math.ceil(-depth(p, gate)) + " m");
+      continue;
+    }
+    delete label.dataset.pass;
+    const h = p.track.linear ? 5 : ocean ? 7.3 : 6;
     point.set(gate.x, h + wave(gate.x, gate.z, p.time), gate.z).project(camera);
     // Off-screen turns keep a directional tab on the appropriate edge.
     const outside = point.z > 1 || point.z < 0 || Math.abs(point.x) > 0.86;
@@ -194,8 +251,8 @@ function drawTargets(r: Race, camera: Camera, show: boolean, showMap: boolean) {
         : "";
     label.textContent =
       p.gateName(i) + (i ? "" : " · " + Math.round(distance(p, gate)) + " m");
-    // Mark the physical buoys, even if its center is off camera.
-    const stride = p.track.single ? 1 : 2;
+    // Mark both buoys even if the center is off camera.
+    const stride = 2;
     for (let j = 0; j < stride; j++) {
       const pin = pins[i][j];
       const [bx, bz] = buoys[((p.next + i) % gates.length) * stride + j];

@@ -882,3 +882,55 @@ dialog .cta {
     bottom: calc(33% + 68px);
   }
 }
+
+/* Cape passing signs. The large arrow points to the clear side of the light. */
+.target[data-pass],
+#preview[data-pass] {
+  width: 122px;
+  padding: 5px 6px;
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: pre;
+  text-align: center;
+}
+.target[data-pass]::first-line {
+  font-size: 14px;
+}
+.target[data-pass]::before {
+  content: "";
+  position: absolute;
+  width: 24px;
+  height: 21px;
+  top: 50%;
+  left: 6px;
+  transform: translateY(-50%);
+  background: #07263a;
+  clip-path: polygon(
+    0 50%,
+    46% 0,
+    46% 34%,
+    100% 34%,
+    100% 66%,
+    46% 66%,
+    46% 100%
+  );
+}
+.target[data-pass="left"],
+#preview[data-pass="left"] {
+  padding-left: 35px;
+}
+.target[data-pass="right"],
+#preview[data-pass="right"] {
+  padding-right: 35px;
+}
+.target[data-pass="right"]::before {
+  left: auto;
+  right: 6px;
+  transform: translateY(-50%) rotate(180deg);
+}
+.target[data-pass]::after {
+  left: calc(50% + var(--tip));
+}
+.target[data-edge="off"]::after {
+  display: none;
+}

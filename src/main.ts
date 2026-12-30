@@ -220,7 +220,7 @@ function controls() {
   );
 }
 $("helpBtn").onclick = controls;
-$("version").textContent = "v0.5 · " + BUILD + "  ›";
+$("version").textContent = "v0.6 · " + BUILD + "  ›";
 $("version").onclick = () => dialog("What's new", NOTES + "\n\nBuild " + BUILD);
 const check = offline($("offline"), btn("update"), () => menu);
 function launch(home = false, quick = false) {
@@ -263,15 +263,19 @@ function setupRace() {
         ? `\nPoint to point  ·  ${(track.lapLength / 1000).toFixed(2)} km  ·  6 boats\n`
         : `\n${track.laps} laps  ·  ${(track.lapLength / 1000).toFixed(2)} km each  ·  6 boats\n`) +
       (track.single
-        ? "One buoy per turn. Keep green to your left and red to your right. Cross the cut, ride the Gulf and round the sandy tip back into the bay."
+        ? "One buoy per turn. Pass left of red and right of green. Round the sandy tip back into the bay."
         : track.linear
-          ? "Five rapids. Line up with the channel before the whitewater. A sideways entry lets the current push your bow off course."
+          ? "Five rapids narrow to as little as 20 m. Ease off before the chute and make small corrections as the current swings your bow."
           : track === bahamas
             ? "Blue on your left, pink on your right. Ease off for the right hairpin around the lighthouse."
             : track.ocean
               ? "Keep yellow to your left and orange to your right. Launch off crests at speed. Ease off before turns."
               : "Pass between the marked pairs in order. Green on your left, red on your right.") +
-      (assist ? " Gold marks your gate. Pale blue previews the next." : "") +
+      (assist
+        ? track.single
+          ? " The gold arrow shows which side to pass. Pale blue previews the next buoy."
+          : " Gold marks your gate. Pale blue previews the next."
+        : "") +
       " One boost per race.",
     {
       ["Difficulty · " + levels[level]]: () => {

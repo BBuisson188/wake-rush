@@ -42,6 +42,7 @@ const waterVert = `
 uniform float t;
 uniform bool sea,tropical,peninsula,river;
 varying float zone;
+varying vec2 upstream;
 varying vec2 slope;
 varying vec3 wp;
 varying vec4 clip;
@@ -50,19 +51,33 @@ void main(){
  float x=wp.x,z=wp.z;
  slope=vec2(0.);
  zone=1.;
+ upstream=vec2(0.,-1.);
  if(river){
    float f=-z/${stride}.;
    zone=0.;
-   ${runs.map((i) => `zone+=smoothstep(0.,1.,1.4*min(f-${i}.,${i + 3}.-f));`).join("\n")}
-   float h=0.;float a;
-   ${riffles
-     .map(
-       ([amp, k, l, w], i) => `
-    a=${k}*x+${l}*z+${w}*t;
-    h+=(${i === 0 ? ".08+" : " "}${amp}*zone)*sin(a);
-    slope+=(${i === 0 ? ".08+" : " "}${amp}*zone)*cos(a)*vec2(${k},${l});`,
-     )
+   ${runs
+     .map((i) => {
+       const angle = channel(-(i + 1) * stride).heading;
+       return `if(f>${i}. && f<${i + 3}.){
+       zone=smoothstep(0.,1.,1.4*min(f-${i}.,${i + 3}.-f));
+       upstream=vec2(${Math.sin(angle).toFixed(5)},${(-Math.cos(angle)).toFixed(5)});
+     }`;
+     })
      .join("\n")}
+   float a=.16*z-1.6*t+.043*x;
+   float h=.055*sin(a);
+   slope=.055*cos(a)*vec2(.043,.16);
+   if(zone>0.){
+     float warp=1.6*sin(.24*x-.14*z+t*1.8)+.9*sin(.17*x+.31*z-t*2.3);
+     ${riffles
+       .map(
+         ([amp, k, l, w]) => `
+      a=${k}*x+${l}*z+${w.toFixed(1)}*t+warp;
+      h+=${amp}*zone*sin(a);
+      slope+=${amp}*zone*cos(a)*vec2(${k},${l});`,
+       )
+       .join("\n")}
+   }
    float fade=1.-smoothstep(80.,240.,distance(wp.xz,cameraPosition.xz));
    wp.y=h*fade;slope*=fade;
  }else if(sea){
@@ -89,6 +104,7 @@ uniform float t;
 uniform vec3 hull;
 uniform bool sea,tropical,peninsula,river;
 varying float zone;
+varying vec2 upstream;
 varying vec2 slope;
 varying vec3 wp;
 varying vec4 clip;
@@ -114,11 +130,15 @@ void main(){
  }
  if(river){
    c=mix(vec3(.012,.18,.185),vec3(.065,.55,.51),.36+.51*n.x+.18*n.y+.32*wp.y);
-   vec2 drift=vec2(p.x,p.y-t*6.);
-   float froth=texture2D(grain,drift*vec2(.004,.0019)).g*.58+texture2D(grain,drift*.017+t*.002).r*.42;
-   float foam=smoothstep(.45,.77,froth+wp.y*.36+.09*zone);
    c=mix(c,ref,.13+.54*fres);
-   c=mix(c,vec3(.88,.98,1.),zone*foam);
+   // Shear the downstream streaks around persistent pockets of boiling water.
+   vec2 curl=texture2D(grain,p*.00039+t*.0012).rg-.5;
+   vec2 drift=vec2(dot(p,vec2(-upstream.y,upstream.x)),dot(p,upstream)+t*7.)+curl*3.;
+   float froth=texture2D(grain,drift*vec2(.003,.0008)).g*.55+
+     texture2D(grain,drift*.009+t*.009).r*.45;
+   float spume=texture2D(grain,drift*.043).b-.5;
+   float foam=smoothstep(.39,.74,froth+wp.y*.43+length(slope)*.42+curl.x*.22+spume*.28);
+   c=mix(c,vec3(.87,.97,.96),zone*foam);
  }else if(tropical){
    float depth=texture2D(depthMap,p/2048.+.5).r;
    float shoal=depth+.11*n.x+.08*n.y;
@@ -133,7 +153,7 @@ void main(){
  float spec=max(0.,dot(r,normalize(vec3(-.55,.43,-.75))));
  c+=vec3(1.,.96,.8)*(pow(spec,38.)*.3+pow(spec,270.)*2.);
  c+=smoothstep(.65,.84,n.y)*.35;
- if(sea){
+ if(sea&&!river){
    float foam=texture2D(grain,p*.005+t*.003).b*.55+texture2D(grain,p*.022-t*.009).r*.45;
    float crest=smoothstep(2.6,3.35,wp.y+foam*1.85);
    c=mix(c,vec3(.84,.965,1.),crest*smoothstep(.36,.74,foam));

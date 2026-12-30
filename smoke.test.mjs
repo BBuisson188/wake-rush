@@ -200,6 +200,18 @@ test(
       await cold.getByText("Start race", { exact: true }).tap();
       await cold.getByText(zone, { exact: true }).waitFor();
       assert.equal(await cold.textContent("#lap"), progress);
+      if (course === "cape") {
+        await cold.waitForSelector('#gate[data-pass="left"]', {
+          timeout: 90000,
+        });
+        await cold.waitForSelector('#preview[data-pass="right"]');
+        assert.match(await cold.textContent("#gate"), /Pass left.*Start/s);
+        assert.match(await cold.textContent("#preview"), /Pass right.*Mark 3/s);
+        // Start buoy 2 is well to starboard. The old gate centre was at x=512.
+        assert.ok((await cold.locator("#gate").boundingBox()).x > 700);
+        assert.ok(await cold.isHidden("#port"));
+        assert.ok(await cold.isHidden("#guide"));
+      }
       await cold.tap("#pauseBtn");
       await cold.getByText("Main menu", { exact: true }).tap();
       await cold.waitForSelector("#offline.ready");

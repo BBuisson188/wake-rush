@@ -41,14 +41,14 @@ While connected, tap **Check for updates** on the title screen. Downloads are ve
 
 Select **Bahamas** above the title. Free Ride uses the same cays and channels as the three-lap race. Each 4.15 km lap passes 22 gates. Both buoys carry the gate number, with blue on the left and pink on the right. Ease off as you approach Gate 6. Turn right around the lighthouse through Gate 7 and aim back along the other side of the island through Gate 8.
 
-In Quick Race on every course, gold shows the gate to cross, including the distance to its center. A lighter blue marker fades in for the following gate. Watch the edges for directions to gates outside the camera view. If you miss a gate, follow the return arrow to approach it again. The course still requires a forward crossing. Use **Controls → Gate & turn hints** to hide the on-water labels.
+In Quick Race on courses with paired buoys, gold shows the gate to cross, including the distance to its center. A lighter blue marker fades in for the following gate. Watch the edges for directions to gates outside the camera view. If you miss a gate, follow the return arrow to approach it again. The course still requires a forward crossing. Use **Controls → Gate & turn hints** to hide the on-water labels.
 
 The island mesh, shallow-water texture and collision checks share the footprint data in `src/exuma.ts`. The shader samples the depth texture and scales the Pacific swells to match the calmer racing surface. The complete 0.4 build occupies about 0.75 MB before transfer compression.
 
 ## Cape San Blas and Grand Canyon
 
-**Cape San Blas** starts in St. Joseph Bay. Race through the cut into open Gulf swells, then around the sandy tip back to shelter. Each of the 16 turns has one lighted buoy on the inside. Aim for the gold target or swing wider, leaving green on your left and red on your right. Quick Race covers three 3.14 km laps.
+**Cape San Blas** starts in St. Joseph Bay. Race through the cut into open Gulf swells, then around the sandy tip back to shelter. Each of the 16 turns has one lighted buoy on the inside. Follow the gold arrow above the current buoy and look for pale blue above the next one. Pass left of red and right of green. The distance counts down to the crossing, even on a wide line. Quick Race covers three 3.14 km laps.
 
-**Grand Canyon** is an 8.17 km upstream run. Use the wide pools to pass. When **Rapids ahead** appears, straighten your bow along the narrow channel. The current catches a boat at an angle and swings it farther sideways. Follow the scrolling map to the finish. Progress appears as a percentage, and the game saves your best finish time.
+**Grand Canyon** is an 8.17 km upstream run. Use the wide pools to pass. When **Rapids ahead** appears, straighten your bow along the narrow channel. The narrowest chutes have just 20 m of navigable water. Moving eddies twist even a straight approach. Use small corrections and avoid turning broadside to the current. Follow the scrolling map to the finish. Progress appears as a percentage, and the game saves your best finish time.
 
 Both routes use the geometry and wave parameters in `src/waters.ts`. Tests sample racing lanes, check buoy passing rules and compare the effects of different entry angles in all five rapids.

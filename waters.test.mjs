@@ -42,7 +42,7 @@ test("Cape water builds smoothly to full Gulf swell before returning to shelter"
   }
 });
 
-test("five narrowing rapids push oblique entries in both directions and spare aligned bows", () => {
+test("five narrowing rapids catch angled bows and disturb straight entries", () => {
   assert.equal(runs.length, 5);
   for (const i of runs) {
     const start = -stride * i,
@@ -60,17 +60,77 @@ test("five narrowing rapids push oblique entries in both directions and spare al
     d.speed = 18;
     d.power = 0.4;
     d.floatAtRest();
-    for (let i = 0; i < 60; i++) d.step(1 / 60, 0);
+    for (let i = 0; i < 30; i++) {
+      d.step(1 / 60, 0);
+      assert.equal(d.flight, 0);
+    }
     assert.equal(d.crash, 0);
     return { yaw: d.yaw - heading - angle, shift: d.x - x };
   }
   for (const i of runs) {
-    assert.ok(Math.abs(drift(0, i + 1).yaw) < 1e-6);
-    for (const sign of [-1, 1])
-      assert.ok(drift(0.45 * sign, i + 1).yaw * sign > 0.09);
+    const straight = drift(0, i + 1);
+    assert.ok(Math.abs(straight.yaw) > 0.04 && Math.abs(straight.yaw) < 0.2);
+    for (const sign of [-1, 1]) {
+      const angled = drift(0.45 * sign, i + 1);
+      assert.ok(angled.yaw * sign > 0);
+      assert.ok((angled.yaw - straight.yaw) * sign > 0.1);
+    }
   }
-  assert.equal(drift(0, 20).shift, 0);
+  assert.ok(Math.abs(drift(0, 20).shift) > 1);
   assert.equal(drift(0.45, 0).yaw, 0);
+});
+
+test("each rapid pinches to the full width of its buoy pair", () => {
+  const spans = [];
+  for (const start of runs) {
+    const gate = canyon.gates[start + 1];
+    spans.push(2 * gate.width);
+    for (const f of [0.25, 0.5, 0.75]) {
+      const z = -(start + 1 + f) * stride;
+      const { x, heading } = channel(z);
+      for (const side of [-1, 1]) {
+        const edge = side / Math.cos(heading);
+        assert.ok(!canyon.blocked(x + edge * gate.width, z));
+        assert.ok(canyon.blocked(x + edge * (gate.width + 0.1), z));
+      }
+    }
+  }
+  assert.deepEqual(spans, [32, 26, 20, 24, 20]);
+});
+
+test("whitewater needs corrections but remains steerable at a moderate throttle", () => {
+  function traverse(start, correct) {
+    const d = new Drive(canyon);
+    d.z = -(start + 0.3) * stride;
+    const { x, heading } = channel(d.z);
+    Object.assign(d, {
+      x,
+      yaw: heading,
+      course: heading,
+      speed: 22,
+      power: 0.45,
+    });
+    d.floatAtRest();
+    let turn = 0;
+    for (let i = 0; i < 60 * 32; i++) {
+      if (correct && i % 12 === 0) {
+        const lateral = (d.x - channel(d.z).x) * Math.cos(heading);
+        turn = Math.max(
+          -1,
+          Math.min(1, (heading - Math.atan(lateral / 30) - d.yaw) * 3.5),
+        );
+      }
+      d.step(1 / 60, turn);
+      if (d.crash) return false;
+      assert.equal(d.flight, 0);
+      if (d.z < -(start + 2.5) * stride) return true;
+    }
+    assert.fail("stalled inside rapid");
+  }
+  for (const start of runs) {
+    assert.equal(traverse(start, false), false);
+    assert.equal(traverse(start, true), true);
+  }
 });
 
 test("wall recovery rejoins the river at the last crossing without skipping the next gate", () => {
@@ -88,6 +148,22 @@ test("wall recovery rejoins the river at the last crossing without skipping the 
   assert.ok(!canyon.blocked(p.x, p.z));
   assert.equal(p.next, 21);
   assert.equal(p.missed, false);
+});
+
+test("a crowded chute still offers a safe return behind the field", () => {
+  const race = new Race(1, 0, 0, 0, canyon);
+  const p = race.player;
+  p.next = 21;
+  const prev = canyon.gates[20];
+  race.boats
+    .slice(1)
+    .forEach((b, i) => Object.assign(b, offset(prev, 0, -16 * i)));
+  p.rejoin(race.boats);
+  assert.equal(p.next, 21);
+  assert.equal(p.speed, 0);
+  assert.ok(p.crash > 0);
+  assert.ok(!canyon.blocked(p.x, p.z));
+  assert.ok(p.z > prev.z + 64);
 });
 
 for (const track of [cape, canyon]) {

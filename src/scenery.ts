@@ -167,7 +167,9 @@ export function sandstone(grain: T.Texture) {
       ].map(([setback, h], i): Point => {
         const y = i < 2 ? h : h * ridge * 0.01;
         const dx =
-          i < 2 ? rand() * 1.8 : Math.max(1, setback + fissure + rand() * 4);
+          i < 2
+            ? rand() * Math.min(1.8, Math.max(0, width - 26))
+            : Math.max(1, setback + fissure + rand() * 4);
         return [foot + side * dx, y, z];
       });
       if (last.length)

@@ -1,4 +1,4 @@
-import { rapid, channel } from "./waters.ts";
+import { rapid, channel, eddy } from "./waters.ts";
 import { designs } from "./fleet.ts";
 import { Moorings, lanier, clamp, type Track } from "./lake.ts";
 
@@ -117,19 +117,18 @@ export class Drive {
       dz = -Math.cos(this.course);
     this.x += dx * this.speed * dt;
     this.z += dz * this.speed * dt;
-    if (this.track.linear && this.flight < 0.1 && !this.crash) {
+    if (this.track.linear && !this.crash) {
       const strength = rapid(this.z);
       if (strength > 0) {
         const heading = channel(this.z).heading;
-        // Cross the flow broadside and the current catches the bow. Aligned
-        // hulls only fight the slower downstream drift.
+        const surge = eddy(this.x, this.z, this.time);
         const cross = Math.sin(this.yaw - heading);
-        const force = (dt * strength) / spec.grip;
-        const shove =
-          cross * (10 + 3 * Math.sin(this.time * 4 + this.z * 0.085)) * force;
-        this.x += Math.cos(heading) * shove - Math.sin(heading) * 3 * force;
-        this.z += Math.sin(heading) * shove + Math.cos(heading) * 3 * force;
-        this.yaw += cross * force * 0.52;
+        const push = (dt * strength) / spec.grip;
+        const shove = (13 * cross + 3.5 * surge) * push;
+        const downstream = (4.5 + 1.5 * surge) * push;
+        this.x += Math.cos(heading) * shove - Math.sin(heading) * downstream;
+        this.z += Math.sin(heading) * shove + Math.cos(heading) * downstream;
+        this.yaw += push * (0.88 * cross + 0.39 * surge) * (0.65 + 0.6 * run);
       }
     }
     if (blocked(this.x, this.z)) {
@@ -165,6 +164,25 @@ export class Drive {
       }
     }
     const water = wave(this.x, this.z, this.time);
+    if (this.track.linear) {
+      // Short river chop slaps the hull. Keep the prop in the current and
+      // average over the keel rather than launching off each patch of foam.
+      const sample = (a: number, b: number) =>
+        wave(this.x + a, this.z + b, this.time);
+      const bow = sample(dx * 2.6, dz * 2.6),
+        stern = sample(-dx * 2.6, -dz * 2.6);
+      const roll = sample(-dz, dx) - sample(dz, -dx);
+      const surface = (bow + 2 * water + stern) * 0.25;
+      this.vy += dt * ((surface - this.y) * 300 - this.vy * 22);
+      this.y += this.vy * dt;
+      this.pitch +=
+        ((bow - stern) / 5.2 + 0.07 * run - this.pitch) *
+        (1 - Math.exp(-dt * 12));
+      this.bank +=
+        (roll * 0.42 - rate * run * 0.36 - this.bank) *
+        (1 - Math.exp(-dt * 10));
+      return;
+    }
     if (ocean) {
       this.rideSwell(
         dt,
@@ -173,7 +191,7 @@ export class Drive {
         run,
         dx,
         dz,
-        spec.waves * (this.track.linear ? 0.54 : 1),
+        spec.waves,
         rate,
       );
       return;

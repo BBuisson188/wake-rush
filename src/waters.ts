@@ -103,12 +103,24 @@ const banks = [
   [0, 110],
   [0, 110],
 ];
-export const riverEnd = (banks.length - 1) * stride;
-export const riverPath = banks.map(([x, w], i) => [
-  x,
-  -i * stride,
+// The two gates inside each rapid span all the navigable water.
+// Width here is perpendicular to the run. Bank offsets are measured along X.
+export const runs = [2, 10, 19, 29, 37];
+const openings = [32, 26, 20, 24, 20];
+const buoyRadius = 1.87;
+const gates = banks.map(([, w], i) =>
   i === 0 ? 43 : Math.min(36, Math.round(w * 0.4)),
-]);
+);
+for (const [j, start] of runs.entries()) {
+  const half = openings[j] / 2;
+  const slope = (banks[start + 1][0] - banks[start][0]) / stride;
+  for (const i of [start + 1, start + 2]) {
+    gates[i] = half;
+    banks[i][1] = (half + buoyRadius) * Math.hypot(1, slope);
+  }
+}
+export const riverEnd = (banks.length - 1) * stride;
+export const riverPath = banks.map(([x], i) => [x, -i * stride, gates[i]]);
 // Blend over a short distance at each vertex so the banks have rounded shoulders.
 export function channel(z: number) {
   const f = Math.min(banks.length - 1, Math.max(0, -z / stride));
@@ -121,31 +133,58 @@ export function channel(z: number) {
   if (u < 0.2 && i > 0) x += ((m - a + banks[i - 1][0]) * (0.2 - u) ** 2) / 0.8;
   if (u > 0.8 && i + 2 < banks.length)
     x += ((banks[i + 2][0] - b - m) * (u - 0.8) ** 2) / 0.8;
-  return { x, width: w + (v - w) * u, heading: Math.atan2(m, stride) };
+  // Ease the walls back at the shoulders so the diagonal approach lanes
+  // clear the buoy ends. The middle 80 m stays flush with the floats.
+  const flare =
+    w < 28 && v < 28
+      ? 4 * (1 - smooth(Math.min(u, 1 - u) * 5))
+      : w < 28
+        ? 4 * (1 - u)
+        : v < 28
+          ? 4 * u
+          : 0;
+  return { x, width: w + (v - w) * u + flare, heading: Math.atan2(m, stride) };
 }
 export function wall(x: number, z: number) {
   if (z > 192 || z < -riverEnd - 200) return true;
   const c = channel(z);
-  return Math.abs(x - c.x) > c.width - 4;
+  // Leave the radius of a float between a boat center and the rock.
+  return Math.abs(x - c.x) > c.width - buoyRadius / Math.cos(c.heading) + 1e-6;
 }
 // Each rapid spans a straight run between two wider bends.
-export const runs = [2, 10, 19, 29, 37];
 export function rapid(z: number) {
   const f = -z / stride;
   for (const i of runs)
     if (f >= i && f <= i + 3) return smooth(Math.min(f - i, i + 3 - f) * 1.4);
   return 0;
 }
+// Short standing crests break across each other. The same phase distortion
+// is evaluated at the water mesh vertices and below each hull.
 export const riffles = [
-  [0.52, 0.043, 0.16, -1.6],
-  [0.23, -0.124, 0.245, -2.05],
-  [0.14, 0.24, 0.228, -2.4],
+  [0.19, 0.28, 0.53, -2.2],
+  [0.13, -0.64, 0.42, -4.2],
+  [0.095, 0.82, 0.29, -5.1],
+  [0.11, -0.12, 0.77, 0.0],
 ];
 export function river(x: number, z: number, t: number) {
   const r = rapid(z);
-  let h = 0.08 * Math.sin(0.16 * z - 1.6 * t + 0.043 * x);
-  if (r)
+  let h = 0.055 * Math.sin(0.16 * z - 1.6 * t + 0.043 * x);
+  if (r) {
+    const warp =
+      1.6 * Math.sin(0.24 * x - 0.14 * z + t * 1.8) +
+      0.9 * Math.sin(0.17 * x + 0.31 * z - t * 2.3);
     for (const [a, k, l, w] of riffles)
-      h += r * a * Math.sin(k * x + l * z + w * t);
+      h += r * a * Math.sin(k * x + l * z + w * t + warp);
+  }
   return h;
+}
+
+// Eddies shift across the river at different speeds. Matching the current
+// minimizes the pressure on the bow but no lane is sheltered all the time.
+export function eddy(x: number, z: number, t: number) {
+  return (
+    0.56 * Math.sin(z * 0.105 - t * 2.5 + Math.sin(0.076 * x + 0.057 * z)) +
+    0.32 * Math.sin(0.14 * x + 0.18 * z - t * 3.4) +
+    0.24 * Math.sin(0.32 * x - 0.039 * z + t * 5.9)
+  );
 }

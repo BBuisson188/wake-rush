@@ -167,3 +167,8 @@ Sound is crucial: distinct engine tones with throttle/RPM and speed response; re
 - Both courses support Free Ride and Quick Race. A fresh game opens on Cape San Blas. Saved course selections carry over.
 - Cape San Blas has three 3.14 km laps and 16 single lighted buoys. Leave green odd numbers to port and red even numbers to starboard. The gold target shows a safe line. The timing line extends 48 m toward the inside buoy and 144 m to the outside. The bay has 5.5% of Cabo's swell amplitude, rising smoothly to full height in the Gulf.
 - Grand Canyon runs 8.17 km upstream through 45 stations including the start and finish. Five whitewater sections narrow to openings as tight as 42 m between the buoys. The current slows upstream travel, catches angled bows and turns them farther across the flow. The HUD tracks distance as a percentage and scrolls the map with the boat. Only finish times count for records.
+
+## Navigation and whitewater changes · 0.6
+
+- Cape San Blas places the gold and pale blue signs above the lights. The large arrow and text show the passing side. Red means pass left, green means pass right. Distance measures the remaining approach to the crossing plane. A missed crossing still gets a recovery arrow. Paired gates elsewhere keep their centered targets.
+- Grand Canyon retains its sharp bends and wide passing pools. The five chutes narrow to 32, 26, 20, 24 and 20 metres of usable water, matching the buoy spacing. Short breaking crests rock the hull while the prop stays in the water. Eddies change the heading of even a well-aligned boat. Angled entries amplify the lateral push and bow rotation.

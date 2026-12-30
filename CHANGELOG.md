@@ -2,6 +2,9 @@
 
 Record each meaningful deployed game change here, with the actual build ID and concise user-facing release notes. Generate the in-game What's New from the same source where practical. Do not label a change deployed until the release has actually succeeded.
 
+## 0.6 — Cape passing arrows and canyon whitewater
+Look above each Cape buoy for a passing arrow. Follow gold first and pale blue next. In Grand Canyon, the narrowest chutes are only 20 metres across. Ease off before the whitewater and use small steering corrections to hold your line.
+
 ## 0.5 — Cape San Blas and Grand Canyon
 Race from St. Joseph Bay into Gulf swells and round the Cape back to shelter. Each turn has one buoy. Keep green on your left and red on your right. In Grand Canyon, race 8.17 km upstream. Straighten up before each of the five rapids or the current will push you sideways.
 

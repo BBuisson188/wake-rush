@@ -212,9 +212,6 @@ dialog,
   touch-action: pan-y;
   line-height: 1.45;
 }
-dialog * {
-  touch-action: pan-y;
-}
 dialog::backdrop {
   background: #001b2b66;
 }
@@ -1189,6 +1186,8 @@ tr.mine {
   #boards button,
   #boards select {
     padding: 0 6px;
+  }
+  #boards button {
     font-size: 13px;
   }
   #boardTitle {
@@ -1201,5 +1200,103 @@ tr.mine {
   }
   .bar {
     gap: 5px;
+  }
+}
+
+html,
+body {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+/* Keep dialog scrolling and native button taps without Safari double-tap zoom. */
+button,
+button *,
+dialog,
+dialog * {
+  touch-action: manipulation;
+}
+#rear,
+#reverse,
+#rear * {
+  touch-action: none;
+}
+dialog {
+  overscroll-behavior: contain;
+  max-height: min(
+    94dvh,
+    calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px)
+  );
+  top: env(safe-area-inset-top);
+  bottom: env(safe-area-inset-bottom);
+}
+#panel.paused[open] {
+  display: grid;
+  width: 460px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+}
+#panel.paused #close {
+  grid-area: 1/2;
+  margin: 0 0 5px;
+  width: clamp(104px, 24vw, 142px);
+  height: 46px;
+  font-size: 25px;
+}
+#panel.paused #panelContent {
+  grid-area: 2/1/3/-1;
+  align-self: stretch;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#panel.paused article {
+  margin: 0 0 12px;
+}
+#panel.paused #options {
+  display: grid;
+  gap: 8px;
+  padding: 2px;
+}
+#panel.paused #options button {
+  margin: 0;
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  #panel.paused[open] {
+    padding: 12px 18px;
+    gap: 6px;
+    max-width: calc(
+      100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px
+    );
+  }
+  #panel.paused h2 {
+    font-size: 32px;
+  }
+  #panel.paused article {
+    font-size: 15px;
+    margin-bottom: 7px;
+  }
+  #panel.pauseActions #options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #panel.pauseActions #options button {
+    font-size: 14px;
+  }
+  #panel.pauseActions #options button:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+}
+@media (max-height: 290px) and (orientation: landscape) {
+  #panel.paused[open] {
+    padding-block: 6px;
+    gap: 3px;
+  }
+  #panel.paused #options {
+    gap: 5px;
+  }
+  #panel.paused article {
+    margin-bottom: 4px;
   }
 }

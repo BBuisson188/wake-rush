@@ -1,6 +1,6 @@
-import { rapid, channel, eddy } from "./waters.ts";
+import { rapid, channel, eddy, bankContact, beyondRiver } from "./waters.ts";
 import { designs } from "./fleet.ts";
-import { Moorings, lanier, clamp, type Track } from "./lake.ts";
+import { Moorings, lanier, clamp, wrap, type Track } from "./lake.ts";
 
 export class Drive {
   x = 0;
@@ -19,6 +19,7 @@ export class Drive {
   cooldown = 0;
   crash = 0;
   hit = 0;
+  wallHit = 0;
   reverse = false;
   safe = { x: 0, z: 0 };
   sample = 0;
@@ -76,13 +77,36 @@ export class Drive {
     this.reverse = false;
     this.sample = this.time + 0.6;
   }
+  private rebound() {
+    const { side, tangent, x } = bankContact(this.x, this.z);
+    this.x = x;
+    // Reflect travel, including when backing up. Keep most of the motion
+    // along the bank and return less of the component into the rock.
+    const reverse = this.speed < 0 ? Math.PI : 0;
+    const angle = this.course + reverse - tangent;
+    const into = side * Math.sin(angle);
+    if (into > -0.2) {
+      const reflected = Math.atan2(
+        -side * Math.max(0.2, 0.45 * into),
+        Math.cos(angle) * 0.86,
+      );
+      // Keep continuous headings for the chase camera, even after a full turn.
+      this.course += wrap(reflected - angle);
+      this.yaw = this.course;
+    }
+    // Resolve contact every step, but charge a sustained scrape only once.
+    if (!this.wallHit) {
+      this.speed *= 0.86 - 0.5 * Math.max(0, into);
+    }
+    this.wallHit = 0.32;
+  }
   step(dt: number, turn: number) {
     if (!this.racing) this.moorings.advance(dt);
     const { blocked, wave, buoys, ocean } = this.track;
     const oldSurface = wave(this.x, this.z, this.time);
     this.splash = Math.max(0, this.splash - dt);
     this.time += dt;
-    for (const key of ["boost", "cooldown", "crash", "hit"] as const)
+    for (const key of ["boost", "cooldown", "crash", "hit", "wallHit"] as const)
       this[key] = Math.max(0, this[key] - dt);
     const spec = designs[this.model];
     const v = Math.abs(this.speed),
@@ -132,8 +156,11 @@ export class Drive {
       }
     }
     if (blocked(this.x, this.z)) {
-      this.recover();
-      return;
+      if (this.track.linear && !beyondRiver(this.z)) this.rebound();
+      else {
+        this.recover();
+        return;
+      }
     }
     if (this.time >= this.sample) {
       this.sample = this.time + 0.55;

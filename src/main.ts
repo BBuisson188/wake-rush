@@ -174,7 +174,9 @@ function dialog(
   options: Record<string, () => void> = {},
 ) {
   clear();
-  panel.classList.remove("results");
+  const paused = !menu && !race?.player.finish;
+  panel.classList.remove("results", "pauseActions");
+  panel.classList.toggle("paused", paused);
   panel.querySelector("h2")!.textContent = title;
   panel.querySelector("article")!.textContent = text;
   $("options").replaceChildren();
@@ -186,7 +188,8 @@ function dialog(
   }
   $("close").textContent = menu ? "Back" : "Resume";
   if (!panel.open) panel.showModal();
-  panel.scrollTop = 0;
+  panel.scrollTop = $("panelContent").scrollTop = 0;
+  if (paused) btn("close").focus({ preventScroll: true });
 }
 function close() {
   if (race?.player.finish) {
@@ -238,7 +241,7 @@ function controls() {
   );
 }
 $("helpBtn").onclick = controls;
-$("version").textContent = "v0.7 · " + BUILD + "  ›";
+$("version").textContent = "v0.7.1 · " + BUILD + "  ›";
 $("version").onclick = () => dialog("What's new", NOTES + "\n\nBuild " + BUILD);
 const check = offline($("offline"), btn("update"), () => menu);
 function launch(home = false, quick = false) {
@@ -574,6 +577,7 @@ function pauseMenu() {
         : { "Main menu": () => launch(true) }),
     },
   );
+  panel.classList.add("pauseActions");
 }
 function fire() {
   if (!race?.countdown) d.fire();
@@ -653,6 +657,36 @@ capture(
   () => {},
   () => (revHeld = false),
 );
+// iOS can ignore viewport zoom limits. Native controls use touch-action:
+// manipulation. Cancel the second tap on the water and noninteractive text
+// without cancelling a second thumb or suppressing consecutive button clicks.
+let lastTap: { time: number; x: number; y: number } | undefined;
+document.addEventListener(
+  "touchend",
+  (e) => {
+    const previousTap = lastTap;
+    lastTap = undefined;
+    if (
+      e.touches.length ||
+      e.changedTouches.length !== 1 ||
+      (e.target instanceof Element && e.target.closest("button, input, select"))
+    )
+      return;
+    const { clientX: x, clientY: y } = e.changedTouches[0];
+    if (
+      previousTap &&
+      e.timeStamp - previousTap.time < 350 &&
+      Math.hypot(x - previousTap.x, y - previousTap.y) < 44 &&
+      e.cancelable
+    )
+      e.preventDefault();
+    lastTap = { time: e.timeStamp, x, y };
+  },
+  { passive: false },
+);
+document.addEventListener("gesturestart", (e) => e.preventDefault(), {
+  passive: false,
+});
 window.onkeydown = (e) => {
   if (e.repeat || boards.open) return;
   if (e.code === "Escape" && panel.open) return;

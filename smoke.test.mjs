@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 const { id } = JSON.parse(readFileSync("dist/build.json", "utf8"));
 test(
   "drive with two thumbs, pause, reopen offline and repair a missing asset",
-  { timeout: 200000 },
+  // Allow software WebGL time to render all five courses. Individual waits stay bounded.
+  { timeout: 360000 },
   async (t) => {
     const server = await preview({
       preview: { host: "127.0.0.1", port: 4173, strictPort: true },
@@ -326,5 +327,95 @@ test(
     await cold.waitForSelector("#offline.ready");
     assert.deepEqual(bad, []);
     assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  "phone keeps Resume in view through scrolling and repeated taps",
+  { timeout: 120000 },
+  async (t) => {
+    const server = await preview({
+      preview: { host: "127.0.0.1", port: 4174, strictPort: true },
+    });
+    t.after(() => server.close());
+    const browser = await chromium.launch({
+      executablePath: process.env.CHROME_BIN || "/usr/bin/chromium",
+      args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+    });
+    t.after(() => browser.close());
+    const page = await browser.newPage({
+      viewport: { width: 667, height: 320 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    await page.goto("http://127.0.0.1:4174/wake-rush/");
+    await page.tap("#quick");
+    await page.getByText("Start race", { exact: true }).tap();
+    await page.waitForFunction(
+      () => document.querySelector("#time").textContent.match(/[1-9]/),
+      null,
+      { timeout: 60000 },
+    );
+    await page.tap("#pauseBtn");
+    assert.ok(
+      await page.getByText("Return to course", { exact: true }).isVisible(),
+    );
+    const time = await page.textContent("#time");
+    assert.ok(
+      await page
+        .locator("#panelContent")
+        .evaluate((e) => e.scrollHeight <= e.clientHeight),
+    );
+    await page.getByText("Controls", { exact: true }).tap();
+    const resume = await page.locator("#close").boundingBox();
+    assert.ok(
+      resume.y > 0 && resume.y + resume.height < 320 && resume.height >= 44,
+    );
+    assert.ok(
+      await page.locator("#panelContent").evaluate((e) => {
+        e.scrollTop = e.scrollHeight;
+        return e.scrollTop > 0;
+      }),
+    );
+    assert.deepEqual(await page.locator("#close").boundingBox(), resume);
+    assert.equal(await page.textContent("#time"), time);
+    await page.touchscreen.tap(resume.x + 30, resume.y + 20);
+    await page.waitForSelector("#panel", { state: "hidden" });
+    await page.waitForFunction(
+      (before) => document.querySelector("#time").textContent !== before,
+      time,
+    );
+    // Verify double-tap suppression without suppressing normal taps or scrolling.
+    const cancelled = await page.evaluate(() => {
+      const hud = document.querySelector("#hud");
+      function tap(target) {
+        const point = new Touch({
+          identifier: 1,
+          target,
+          clientX: 318,
+          clientY: 162,
+        });
+        const e = new TouchEvent("touchend", {
+          bubbles: true,
+          cancelable: true,
+          changedTouches: [point],
+        });
+        target.dispatchEvent(e);
+        return e.defaultPrevented;
+      }
+      return [
+        tap(hud),
+        tap(hud),
+        tap(document.querySelector("#cam")),
+        tap(document.querySelector("#cam")),
+      ];
+    });
+    assert.deepEqual(cancelled, [false, true, false, false]);
+    await page.touchscreen.tap(318, 162);
+    await page.touchscreen.tap(318, 162);
+    assert.equal(await page.evaluate(() => visualViewport.scale), 1);
+    await page.tap("#pauseBtn");
+    await page.tap("#close");
+    assert.ok(await page.isHidden("#panel"));
   },
 );

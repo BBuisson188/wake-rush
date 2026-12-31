@@ -121,7 +121,7 @@ test("whitewater needs corrections but remains steerable at a moderate throttle"
         );
       }
       d.step(1 / 60, turn);
-      if (d.crash) return false;
+      if (d.crash || d.wallHit) return false;
       assert.equal(d.flight, 0);
       if (d.z < -(start + 2.5) * stride) return true;
     }
@@ -133,21 +133,58 @@ test("whitewater needs corrections but remains steerable at a moderate throttle"
   }
 });
 
-test("wall recovery rejoins the river at the last crossing without skipping the next gate", () => {
-  const race = new Race(1, 0, 0, 0, canyon);
-  const p = race.player;
-  race.countdown = 0;
-  p.next = 21;
-  p.z = p.gate.z + 30;
-  p.x = channel(p.z).x + 60;
-  p.power = 1;
-  race.step(1 / 60, 0);
-  assert.ok(p.crash);
-  assert.equal(p.speed, 0);
-  assert.equal(p.power, 0);
-  assert.ok(!canyon.blocked(p.x, p.z));
-  assert.equal(p.next, 21);
-  assert.equal(p.missed, false);
+test("both banks of every rapid deflect racers without losing throttle, boost or gate progress", () => {
+  for (const start of runs)
+    for (const side of [-1, 1]) {
+      let previousSpeed = Infinity;
+      for (const incidence of [0.24, 0.8, Math.PI / 2]) {
+        const race = new Race(1, 0, 0, 0, canyon);
+        race.countdown = 0;
+        const p = race.player;
+        p.next = start + 2;
+        p.z = -(start + 1.5) * stride;
+        const { x, heading } = channel(p.z);
+        const width = canyon.gates[start + 1].width;
+        p.x = x + (side * (width - 0.01)) / Math.cos(heading);
+        p.yaw = p.course = 2 * Math.PI + heading + side * incidence;
+        p.power = 0.8;
+        p.speed = 27;
+        p.fire();
+        p.floatAtRest();
+        const old = { x: p.x, z: p.z, yaw: p.yaw };
+        assert.ok(!canyon.blocked(p.x, p.z));
+        race.step(1 / 60, 0);
+        assert.ok(p.wallHit > 0 && !p.crash);
+        assert.ok(p.speed > 0 && p.speed < previousSpeed && p.speed < 27);
+        previousSpeed = p.speed;
+        assert.ok(side * Math.sin(p.course - heading) < 0);
+        assert.ok(Math.abs(p.yaw - old.yaw) <= Math.PI + 0.05);
+        assert.ok(Math.hypot(p.x - old.x, p.z - old.z) < 1.5);
+        assert.ok(!canyon.blocked(p.x, p.z));
+        assert.equal(p.power, 0.8);
+        assert.ok(p.boost > 4.9 && p.used);
+        assert.equal(p.next, start + 2);
+        assert.equal(p.missed, false);
+      }
+    }
+});
+test("backing into canyon walls bounces in reverse, river ends still recover", () => {
+  const d = new Drive(canyon);
+  d.x = channel(80).width - 1.88;
+  d.z = 80;
+  d.speed = -4;
+  d.reverse = true;
+  d.yaw = d.course = -Math.PI / 2;
+  d.step(1 / 60, 0);
+  assert.ok(d.wallHit && !d.crash && d.reverse);
+  assert.ok(d.speed < 0 && d.speed > -4 && Math.sin(d.course) > 0);
+  const x = d.x;
+  d.step(1 / 60, 0);
+  assert.ok(d.x < x);
+  d.z = 194;
+  d.step(1 / 60, 0);
+  assert.ok(d.crash && !canyon.blocked(d.x, d.z));
+  assert.equal(d.speed, 0);
 });
 
 test("a crowded chute still offers a safe return behind the field", () => {

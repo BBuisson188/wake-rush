@@ -15,7 +15,7 @@ Start on current main. Push a verified owner commit to a fresh same-repository `
 
 ## Free Ride
 
-Use both thumbs in landscape. Drag near the wheel to steer. Slide the throttle up or down and release to retain power. Hold REV at idle. Tap boost for five seconds of extra power, then allow ten seconds to recharge. The camera button switches views. The eye looks back while held. Open the question mark for keyboard and gamepad controls.
+Use both thumbs in landscape. Tap Pause, then Resume at the top right to continue. The controls list scrolls separately. Drag near the wheel to steer. Slide the throttle up or down and release to retain power. Hold REV at idle. Tap boost for five seconds of extra power, then allow ten seconds to recharge. The camera button switches views. The eye looks back while held. Open the question mark for keyboard and gamepad controls.
 
 For offline use, add the game to the Home Screen in Safari and open it there online. Wait for **Offline Ready** in that app. Tap the indicator to check files and updates again before travelling. iPadOS can evict cached data. Reopen online if repair is needed.
 
@@ -59,6 +59,6 @@ The island mesh, shallow-water texture and collision checks share the footprint 
 
 **Cape San Blas** starts in St. Joseph Bay. Race through the cut into open Gulf swells, then around the sandy tip back to shelter. Each of the 16 turns has one lighted buoy on the inside. Follow the gold arrow above the current buoy and look for pale blue above the next one. Pass left of red and right of green. The distance counts down to the crossing, even on a wide line. Quick Race covers three 3.14 km laps.
 
-**Grand Canyon** is an 8.17 km upstream run. Use the wide pools to pass. When **Rapids ahead** appears, straighten your bow along the narrow channel. The narrowest chutes have just 20 m of navigable water. Moving eddies twist even a straight approach. Use small corrections and avoid turning broadside to the current. Follow the scrolling map to the finish. Progress appears as a percentage, and the game saves your best finish time.
+**Grand Canyon** is an 8.17 km upstream run. Use the wide pools to pass. When **Rapids ahead** appears, straighten your bow along the narrow channel. The narrowest chutes have just 20 m of navigable water. Moving eddies twist even a straight approach. Use small corrections and avoid turning broadside to the current. Canyon wall contacts bounce you back into the water and slow you according to the impact angle. Throttle and boost stay active. Follow the scrolling map to the finish. Progress appears as a percentage, and the game saves your best finish time.
 
 Both routes use the geometry and wave parameters in `src/waters.ts`. Tests sample racing lanes, check buoy passing rules and compare the effects of different entry angles in all five rapids.

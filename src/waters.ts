@@ -145,11 +145,24 @@ export function channel(z: number) {
           : 0;
   return { x, width: w + (v - w) * u + flare, heading: Math.atan2(m, stride) };
 }
-export function wall(x: number, z: number) {
-  if (z > 192 || z < -riverEnd - 200) return true;
-  const c = channel(z);
+export function beyondRiver(z: number) {
+  return z > 192 || z < -riverEnd - 200;
+}
+function bankEdge(z: number, side: number, c = channel(z)) {
   // Leave the radius of a float between a boat center and the rock.
-  return Math.abs(x - c.x) > c.width - buoyRadius / Math.cos(c.heading) + 1e-6;
+  return c.x + side * (c.width - buoyRadius / Math.cos(c.heading));
+}
+export function wall(x: number, z: number) {
+  if (beyondRiver(z)) return true;
+  const c = channel(z);
+  const side = x > c.x ? 1 : -1;
+  return side * (x - bankEdge(z, side, c)) > 1e-6;
+}
+export function bankContact(x: number, z: number) {
+  const side = x > channel(z).x ? 1 : -1;
+  // Sample the wall itself. The banks converge at different angles in a chute.
+  const tangent = Math.atan2(bankEdge(z - 1, side) - bankEdge(z + 1, side), 2);
+  return { side, tangent, x: bankEdge(z, side) - side * 0.35 };
 }
 // Each rapid spans a straight run between two wider bends.
 export function rapid(z: number) {

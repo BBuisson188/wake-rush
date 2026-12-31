@@ -2,6 +2,9 @@
 
 Record each meaningful deployed game change here, with the actual build ID and concise user-facing release notes. Generate the in-game What's New from the same source where practical. Do not label a change deployed until the release has actually succeeded.
 
+## 0.7.3 — Automatic leaderboard sync
+Qualifying scores upload anonymously without a game code. Finish offline and your results will sync when the game is open and connected again.
+
 ## 0.7.2 — Steadier canyon rapids
 Line up with both pairs of buoys and let the wheel center. The current helps settle small heading errors. Angled entries still get pushed sideways. Rivals now steer by their heading and position without reading the eddies directly.
 

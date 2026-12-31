@@ -77,9 +77,10 @@ test("public reads cache all 18 boards separately, preserving accepted tie order
   assert.ok(calls.every((c) => !c.headers && !c.body));
   assert.deepEqual(new Scores().cache, boards);
 });
-test("offline result persists with one UUID through failed reads, server failure, 401, re-entry and ack", async () => {
+test("offline result persists with one UUID through failed reads, server failure, 401 and automatic retry", async () => {
+  sessionStorage.setItem("wr.gameCode", "fixture");
   const first = new Scores();
-  first.setCode("fixture");
+  assert.equal(sessionStorage.getItem("wr.gameCode"), null);
   const id = first.record(key, "sprint", finish);
   assert.match(id, /^[0-9a-f-]{14}4[0-9a-f-]{3}-[89ab]/);
   assert.ok(!localStorage.getItem("wr.scores.v1").includes("fixture"));
@@ -98,14 +99,12 @@ test("offline result persists with one UUID through failed reads, server failure
     await scores.sync();
     assert.equal(new Scores().pending[0].score.id, id);
   }
-  assert.ok(scores.rejected && !new Scores().hasCode);
-  await scores.sync();
+  assert.ok(scores.failed.has(key));
   assert.equal(calls.length, 5);
-  scores.setCode("replacement");
   reply = (body) =>
     Response.json(body ? { rank: 1, entries: [body] } : { entries: [] });
   await scores.sync();
-  assert.equal(calls.at(-1).headers.Authorization, "Bearer replacement");
+  assert.ok(calls.every((c) => !new Headers(c.headers).has("Authorization")));
   assert.equal(calls.at(-1).headers["Content-Type"], "application/json");
   for (const c of calls.filter((c) => c.body))
     assert.deepEqual(c.body, { id, boat: "sprint", ...finish });
@@ -114,7 +113,6 @@ test("offline result persists with one UUID through failed reads, server failure
 });
 test("skip already accepted IDs, worse places and exact cutoff ties, accept null rank after competition", async () => {
   const scores = new Scores();
-  scores.setCode("fixture");
   const id = scores.record(key, "sprint", { place: 1, ms: 100000 });
   scores.record(key, "sprint", finish);
   scores.record(key, "sprint", { place: 3, ms: 60000 });
@@ -143,7 +141,6 @@ test("campaign uses all tie breaks and the board returned by each POST", async (
     assert.ok(compare(value, { ...value, ...worse }) < 0);
   const path = "campaign/normal",
     scores = new Scores();
-  scores.setCode("fixture");
   assert.equal(scores.record("campaign/hard", "mixed", { rounds }), undefined);
   assert.equal(
     scores.record(path, "mixed", { rounds: rounds.slice(1) }),
@@ -165,7 +162,6 @@ test("campaign uses all tie breaks and the board returned by each POST", async (
 });
 test("malformed responses cannot discard scores or replace the cache", async () => {
   const scores = new Scores();
-  scores.setCode("fixture");
   scores.record(key, "sprint", finish);
   navigator.onLine = true;
   for (const entries of [null, Array(10).fill(results(1)[0]), [{}, {}]]) {

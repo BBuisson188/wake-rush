@@ -6,7 +6,6 @@ const el = (id: string) => document.getElementById(id)!;
 const panel = el("boards") as HTMLDialogElement;
 const board = el("board") as HTMLSelectElement;
 const skill = el("skill") as HTMLSelectElement;
-const input = el("privateCode") as HTMLInputElement;
 const scores = new Scores();
 const key = () => boardKey(board.value, Number(skill.value));
 const labels = ["Deep-V", "Catamaran", "Sprint", "Mixed"];
@@ -59,21 +58,19 @@ function render() {
         ? "Your result · #" + (rank + 1)
         : "Your result finished outside the top 10"
       : "",
-    scores.rejected ? "Code rejected. Enter it again." : "",
     n
       ? n +
-        " pending" +
-        (!scores.hasCode && !scores.rejected ? " · Enter code to sync" : "")
+        " pending · " +
+        (!navigator.onLine
+          ? "Syncs when online"
+          : scores.failed.size
+            ? "Will retry automatically"
+            : "Syncing…")
       : "",
     scores.volatile ? "Storage full. Keep the game open." : "",
   ]
     .filter(Boolean)
     .join(" · ");
-  el("codeForm").hidden = scores.hasCode;
-  el("forget").hidden = !scores.hasCode;
-  el("codeHelp").textContent = scores.hasCode
-    ? "Code saved for this session"
-    : "Use the private code to post anonymous scores this session.";
   const campaign = board.value === "campaign";
   el("rules").textContent = campaign
     ? "Points, wins, second places, then total time"
@@ -120,26 +117,13 @@ board.onchange = skill.onchange = () => {
 };
 el("refresh").onclick = refresh;
 el("exitBoard").onclick = () => panel.close();
-panel.onclose = () => (input.value = "");
-el("codeForm").onsubmit = (e) => {
-  e.preventDefault();
-  if (!input.value.trim()) return;
-  scores.setCode(input.value);
-  input.value = "";
-  refresh();
-};
-el("forget").onclick = () => {
-  scores.setCode("");
-  input.focus();
-};
 window.addEventListener("offline", render);
 window.addEventListener("online", retry);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) retry();
 });
 setInterval(() => {
-  if (!document.hidden && scores.pending.length && scores.hasCode)
-    void scores.sync();
+  if (!document.hidden && scores.pending.length) void scores.sync();
 }, 60000);
 retry();
 export function showBoard(course: string, level: number, id = "") {

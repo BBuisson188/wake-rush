@@ -241,7 +241,7 @@ function controls() {
   );
 }
 $("helpBtn").onclick = controls;
-$("version").textContent = "v0.7.2 · " + BUILD + "  ›";
+$("version").textContent = "v0.7.3 · " + BUILD + "  ›";
 $("version").onclick = () => dialog("What's new", NOTES + "\n\nBuild " + BUILD);
 const check = offline($("offline"), btn("update"), () => menu);
 function launch(home = false, quick = false) {

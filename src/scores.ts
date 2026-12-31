@@ -105,9 +105,7 @@ export class Scores {
   cache = new Map<string, Entry[]>();
   failed = new Set<string>();
   busy = new Set<string>();
-  rejected = false;
   volatile = false;
-  private code = "";
   private running?: Promise<void>;
   private requested = new Set<string>();
   changed = () => {};
@@ -120,20 +118,9 @@ export class Scores {
       if (validBoard(key, entries)) this.cache.set(key, entries);
     }
     try {
-      this.code = sessionStorage.getItem("wr.gameCode") || "";
+      // Retire credentials left by older game versions.
+      sessionStorage.removeItem("wr.gameCode");
     } catch {}
-  }
-  get hasCode() {
-    return !!this.code;
-  }
-  setCode(value: string) {
-    this.code = value.trim();
-    this.rejected = false;
-    try {
-      if (this.code) sessionStorage.setItem("wr.gameCode", this.code);
-      else sessionStorage.removeItem("wr.gameCode");
-    } catch {}
-    this.changed();
   }
   record(key: string, boat: string, result: Finish | { rounds: Finish[] }) {
     const item = { key, score: { id: crypto.randomUUID(), boat, ...result } };
@@ -154,8 +141,7 @@ export class Scores {
       return Promise.resolve();
     }
     if (view && validKeys.has(view)) this.requested.add(view);
-    if (this.code)
-      for (const item of this.pending) this.requested.add(item.key);
+    for (const item of this.pending) this.requested.add(item.key);
     if (!this.running && this.requested.size) {
       this.running = this.drain().finally(() => {
         this.running = undefined;
@@ -172,7 +158,7 @@ export class Scores {
       try {
         const entries = await this.request(key);
         this.failed.delete(key);
-        if (entries) await this.submit(key, entries);
+        await this.submit(key, entries);
       } catch {
         this.failed.add(key);
       } finally {
@@ -191,17 +177,13 @@ export class Scores {
         !entries.some((e) => e.id === s.id) &&
         (entries.length < 10 || compare(value, entries[9]) < 0)
       ) {
-        if (!this.code) return;
-        const updated = await this.request(key, s);
-        if (!updated) return;
-        entries = updated;
+        entries = await this.request(key, s);
       }
       this.pending.splice(this.pending.indexOf(item), 1);
       this.save();
     }
   }
   private async request(key: string, score?: Submission) {
-    const code = this.code;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
     try {
@@ -215,19 +197,11 @@ export class Scores {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
-                Authorization: "Bearer " + code,
               },
               body: JSON.stringify(score),
             }
           : {}),
       });
-      if (score && response.status === 401) {
-        if (code === this.code) {
-          this.setCode("");
-          this.rejected = true;
-        }
-        return;
-      }
       if (!response.ok) throw Error("Board unavailable");
       const { entries, rank } = await response.json();
       if (

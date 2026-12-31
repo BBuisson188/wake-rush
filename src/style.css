@@ -1053,8 +1053,7 @@ dialog .cta {
   margin-top: 12px;
 }
 #boards button,
-#boards select,
-#boards input {
+#boards select {
   border: 1px solid #b9eaff70;
   color: white;
   background: #051e32;
@@ -1067,7 +1066,6 @@ dialog .cta {
 #boards button:hover {
   border-color: white;
 }
-#boards input,
 #boards select {
   min-width: 0;
   font:
@@ -1075,19 +1073,10 @@ dialog .cta {
     sans-serif;
   flex: 1;
 }
-#boards input {
-  -webkit-user-select: text;
-  user-select: text;
-  touch-action: manipulation;
-}
-#boards input::placeholder {
-  color: #abc9db;
-}
 #boards #board {
   flex: 1.6;
 }
-#boards #exitBoard,
-#codeForm button {
+#boards #exitBoard {
   background: var(--orange);
   border-color: transparent;
 }
@@ -1095,8 +1084,7 @@ dialog .cta {
   color: #87eed6;
   text-align: right;
 }
-.captions,
-#codeHelp {
+.captions {
   color: #b6d6e9;
   font-size: 14px;
 }

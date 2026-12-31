@@ -280,7 +280,7 @@ test(
     await cold.click("#offline");
     assert.ok(removed);
     await cold.getByText("Retry download", { exact: true }).waitFor();
-    // Replace the network boundary before supplying a test code. No real writes.
+    // Mock the Worker before reconnecting. No real writes.
     await cold.evaluate(() => {
       window.sent = [];
       const native = window.fetch;
@@ -302,8 +302,7 @@ test(
       };
     });
     await cold.tap("#leaders");
-    await cold.fill("#privateCode", "fixture");
-    await cold.tap("#codeForm button");
+    assert.equal(await cold.locator("#boards input").count(), 0);
     assert.deepEqual(await cold.evaluate(() => window.sent), []);
     await cold.tap("#exitBoard");
     await context.setOffline(false);
@@ -320,7 +319,6 @@ test(
     await cold.tap("#leaders");
     await cold.selectOption("#board", "cabo");
     assert.match(await cold.textContent("#times"), /3:34.532/);
-    await cold.tap("#forget");
     await cold.tap("#exitBoard");
     await context.setOffline(false);
     await cold.click("#offline");

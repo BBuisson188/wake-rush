@@ -103,3 +103,14 @@ jobs:
             sleep 5
           done
           exit 1
+      # A score service outage must never block an offline game release.
+      - name: Check public leaderboard reads from the Pages origin
+        continue-on-error: true
+        run: |
+          origin=https://bbuisson188.github.io
+          api=https://wake-rush-leaderboard.beau-atl.workers.dev/v1
+          for board in cape/easy campaign/hard; do
+            curl -fsS --max-time 12 -H "Origin: $origin" -D headers -o scores.json "$api/$board"
+            tr -d '\r' < headers | grep -Fix "access-control-allow-origin: $origin"
+            jq -e '(.entries | type == "array") and (.entries | length <= 10)' scores.json
+          done

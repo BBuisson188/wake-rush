@@ -19,13 +19,23 @@ Use both thumbs in landscape. Drag near the wheel to steer. Slide the throttle u
 
 For offline use, add the game to the Home Screen in Safari and open it there online. Wait for **Offline Ready** in that app. Tap the indicator to check files and updates again before travelling. iPadOS can evict cached data. Reopen online if repair is needed.
 
-Simulation runs at 60 fixed steps per second. Three.js renders procedural geometry, instanced trees, a reduced-resolution reflection and a dynamic wave mesh. Graphics resolution can decrease under sustained load. No external runtime services. Font and renderer licenses are in public/licenses.txt.
+Simulation runs at 60 fixed steps per second. Three.js renders procedural geometry, instanced trees, a reduced-resolution reflection and a dynamic wave mesh. Graphics resolution can decrease under sustained load. Gameplay runs entirely on the device. Font and renderer licenses are in public/licenses.txt.
 
 ## Lake Lanier Quick Race
 
 Use the title screen arrows and swatches to preview three boats in six colors. Each combination has a fixed number. The question mark and pause menu both open Controls. Swap controls moves steering and the entire throttle cluster. Selection, steering, camera, assistance and sound settings persist on this device.
 
 In Quick Race, select Easy, Normal or Hard. Push up the throttle during the countdown. Cross the start line and complete three laps of the 3.07 km course, passing the highlighted gates in order. Keep odd green C markers to port and even red C markers to starboard. A missed gate needs a forward crossing. Use Pause → Return to course to recover at the previous gate at idle. One five-second boost is available per race. Best laps and finish times are saved per hull and difficulty.
+
+## Campaign and shared scores
+
+Select **Campaign** to start or resume the five-event championship. Easy permits unlimited restarts, Normal permits one per campaign, and Hard locks the starting boat and disables restarts. Pause to take a break. Closing the app mid-event consumes a restart or retires the boat in sixth. A retirement still earns one championship point. The final podium is local. Sharing a campaign requires five timed finishes, each between one minute and 24 hours.
+
+Open **Leaderboards** to pick a course or Campaign and a difficulty. Reads are public. Quick Race and individual campaign finishes count for course boards. The same player can have multiple entries. The game shows the last downloaded board when offline. Tap **Refresh** to fetch it again.
+
+Enter the private code only in the game. **Use code** authorizes anonymous uploads for this browser or Home Screen session. **Forget code** removes it. If the session ends or the server rejects the code, enter it again. Queued scores survive separately in local storage. A dot on Leaderboards means results are pending. Open the game online to sync. It retries on reconnect, foregrounding and periodically while open. Sync checks the latest top ten before writing and retries the same result UUID after an interruption. Device storage eviction can remove local saves.
+
+The Cloudflare Worker is independent of Pages and is never required for play. Keep codes out of the repository, build configuration and logs. Use the mocked Worker in the automated tests for all synthetic submissions.
 
 ## Cabo San Lucas
 

@@ -1,3 +1,16 @@
+import { showBoard, scores, elapsed } from "./boards";
+import { boardKey, hulls, awards } from "./scores";
+import {
+  tour,
+  newSeason,
+  saveSeason,
+  loadSeason,
+  canRestart,
+  finishRound,
+  standings,
+  campaignScore,
+  type Season,
+} from "./campaign";
 import { rapid, riverEnd, exposure } from "./waters";
 import { courses, cape, bahamas, type Track } from "./lake";
 import { designs, palette, paints, numberFor } from "./fleet";
@@ -24,6 +37,10 @@ let d = new Drive(track),
   sensitivity = 1,
   turn = 0;
 let race: Race | undefined;
+let season = loadSeason();
+let seasonSaved = true;
+const boards = $("boards") as HTMLDialogElement;
+$("leaders").onclick = () => showBoard(track.id, level);
 let model = 0,
   color = 0;
 let swapped = false,
@@ -169,6 +186,7 @@ function dialog(
   }
   $("close").textContent = menu ? "Back" : "Resume";
   if (!panel.open) panel.showModal();
+  panel.scrollTop = 0;
 }
 function close() {
   if (race?.player.finish) {
@@ -220,13 +238,19 @@ function controls() {
   );
 }
 $("helpBtn").onclick = controls;
-$("version").textContent = "v0.6.1 · " + BUILD + "  ›";
+$("version").textContent = "v0.7 · " + BUILD + "  ›";
 $("version").onclick = () => dialog("What's new", NOTES + "\n\nBuild " + BUILD);
 const check = offline($("offline"), btn("update"), () => menu);
 function launch(home = false, quick = false) {
   clear();
   race = quick
-    ? new Race(level, Math.floor(Math.random() * 3), model, color, track)
+    ? new Race(
+        level,
+        Math.floor(Math.random() * 3),
+        season?.racing ? season.initial : model,
+        color,
+        track,
+      )
     : undefined;
   d = race?.player ?? new Drive(track);
   d.model = model;
@@ -288,6 +312,152 @@ function setupRace() {
   );
 }
 $("quick").onclick = setupRace;
+function persist(s: Season) {
+  season = s;
+  seasonSaved = saveSeason(s);
+}
+function startRound(s: Season) {
+  s.racing = true;
+  persist(s);
+  level = s.level;
+  model = s.model;
+  color = s.color;
+  choose(tour[s.rounds.length]);
+  launch(false, true);
+}
+function startSeason() {
+  const rules = [
+    "Unlimited restarts. Change boats between races.",
+    "One restart for the season. Change boats between races.",
+    "No restarts. One boat for all five races.",
+  ];
+  dialog(
+    "Campaign",
+    tour.map((t) => t.name).join("  ›  ") +
+      "\n\n" +
+      designs[model].name +
+      "   #" +
+      numberFor(model, color) +
+      "\n" +
+      rules[level] +
+      "\n\nEarn 10, 6, 4, 3, 2 or 1 point per race. Finish all five for the leaderboard. Closing the game mid-race uses a restart or counts as a retirement.",
+    {
+      ["Difficulty · " + levels[level]]: () => {
+        level = (level + 1) % 3;
+        save();
+        startSeason();
+      },
+      "Start at Lake Lanier": () => startRound(newSeason(level, model, color)),
+    },
+  );
+}
+function campaignPanel(s: Season, scoreId?: string) {
+  const n = s.rounds.length,
+    final = n === tour.length,
+    last = s.rounds[n - 1];
+  const rows = standings(s);
+  const position = rows.findIndex((r) => !r.id) + 1;
+  const prize =
+    ["Gold cup", "Silver cup", "Bronze cup"][position - 1] ?? "Final";
+  const report = last
+    ? tour[n - 1].name +
+      "  ·  " +
+      (last.ms ? elapsed(last.ms) : "Retired") +
+      "  ·  +" +
+      awards[last.order.indexOf(0) + 1] +
+      (last.order.indexOf(0) === 5 ? " pt" : " pts")
+    : "Lake Lanier";
+  const total = campaignScore(s);
+  const status = final
+    ? total
+      ? "Total time  ·  " + elapsed(total.rounds.reduce((a, r) => a + r.ms, 0))
+      : "Local standings only · Five timed finishes required"
+    : s.level === 2
+      ? "Boat locked · No restarts"
+      : s.level === 1
+        ? s.retries
+          ? "No restarts left"
+          : "One restart left"
+        : "Unlimited restarts";
+  dialog(
+    final ? prize + " · " + position + " / 6" : "Standings · " + n + " / 5",
+    levels[s.level] +
+      "  /  " +
+      report +
+      (last?.ms ? "  ·  P" + (last.order.indexOf(0) + 1) : "") +
+      "\n" +
+      status +
+      (!seasonSaved ? "\nStorage unavailable. Keep the game open." : ""),
+    final
+      ? {
+          "Campaign leaderboard": () => showBoard("campaign", s.level, scoreId),
+          "New campaign": startSeason,
+        }
+      : {
+          ...(s.level < 2
+            ? {
+                ["Boat · " + designs[s.model].name]: () => {
+                  s.model = (s.model + 1) % 3;
+                  persist(s);
+                  campaignPanel(s);
+                },
+              }
+            : {}),
+          ["Race " + (n + 1) + " · " + tour[n].name]: () => startRound(s),
+          "End campaign": () =>
+            dialog("End campaign?", "Your current standings will be lost.", {
+              "Keep racing": () => campaignPanel(s),
+              "End season": () => {
+                season = undefined;
+                saveSeason(null);
+                close();
+              },
+            }),
+        },
+  );
+  const article = panel.querySelector("article")!;
+  if (final) {
+    const podium = document.createElement("div");
+    podium.id = "podium";
+    for (const i of [1, 0, 2]) {
+      const step = document.createElement("div");
+      step.textContent = rows[i].name;
+      const medal = document.createElement("b");
+      medal.textContent = String(i + 1);
+      step.append(medal);
+      podium.append(step);
+    }
+    article.append(podium);
+  }
+  const table = document.createElement("table");
+  for (const [i, r] of rows.entries()) {
+    const tr = table.insertRow();
+    if (!r.id) tr.className = "mine";
+    for (const cell of [
+      i + 1,
+      r.name,
+      r.last ? "+" + awards[r.last] : "–",
+      r.points + (r.points === 1 ? " pt" : " pts"),
+      r.wins + (r.wins === 1 ? " win" : " wins"),
+    ])
+      tr.insertCell().textContent = String(cell);
+  }
+  article.append(table);
+  $("close").textContent = "Main menu";
+}
+$("campaign").onclick = () => (season ? campaignPanel(season) : startSeason());
+function endRound(s: Season, r?: Race) {
+  finishRound(s, r ?? race);
+  const result = campaignScore(s);
+  const id = result
+    ? scores.record(boardKey("campaign", s.level), result.boat, {
+        rounds: result.rounds,
+      })
+    : undefined;
+  persist(s);
+  launch(true);
+  campaignPanel(s, id);
+}
 function results(r: Race) {
   const p = r.player,
     rank = r.standings().indexOf(p) + 1;
@@ -303,6 +473,15 @@ function results(r: Race) {
       JSON.stringify(track.linear ? { best } : { best, lap }),
     );
   } catch {}
+  if (!muted) motor.beep(1180, 0.52);
+  const scoreId = scores.record(boardKey(track.id, level), hulls[model], {
+    place: rank,
+    ms: Math.round(p.finish * 1000),
+  });
+  if (season?.racing) {
+    endRound(season, r);
+    return;
+  }
   const rows = r
     .standings()
     .map(
@@ -328,11 +507,13 @@ function results(r: Race) {
       " best    " +
       clock(best) +
       (track.linear ? "" : "   /   Lap    " + clock(lap)),
-    { Rematch: () => launch(false, true) },
+    {
+      Rematch: () => launch(false, true),
+      Leaderboard: () => showBoard(track.id, level, scoreId),
+    },
   );
   panel.classList.add("results");
   $("close").textContent = "Main menu";
-  if (!muted) motor.beep(1180, 0.52);
 }
 $("play").onclick = () => launch();
 function pause() {
@@ -344,13 +525,30 @@ function pause() {
   pauseMenu();
 }
 function pauseMenu() {
+  const s = season?.racing ? season : undefined;
   dialog(
     "Paused",
     track.name +
       "   /   " +
-      (race ? "Quick Race · " + levels[level] : "Free Ride"),
+      (s
+        ? "Campaign · " + levels[level] + " · " + (s.rounds.length + 1) + "/5"
+        : race
+          ? "Quick Race · " + levels[level]
+          : "Free Ride"),
     {
-      [race ? "Restart race" : "Restart ride"]: () => launch(false, !!race),
+      ...(s
+        ? canRestart(s)
+          ? {
+              [s.level ? "Use last restart" : "Restart race"]: () => {
+                s.retries++;
+                startRound(s);
+              },
+            }
+          : {}
+        : {
+            [race ? "Restart race" : "Restart ride"]: () =>
+              launch(false, !!race),
+          }),
       ...(race && !race.countdown
         ? {
             "Return to course": () => {
@@ -364,7 +562,16 @@ function pauseMenu() {
         toggle();
         pauseMenu();
       },
-      "Main menu": () => launch(true),
+      ...(s
+        ? {
+            "Retire from race": () =>
+              dialog(
+                "Retire from race?",
+                "Take sixth place and continue the season. This campaign will be ineligible for the online board.",
+                { "Confirm retirement": () => endRound(s) },
+              ),
+          }
+        : { "Main menu": () => launch(true) }),
     },
   );
 }
@@ -447,7 +654,7 @@ capture(
   () => (revHeld = false),
 );
 window.onkeydown = (e) => {
-  if (e.repeat) return;
+  if (e.repeat || boards.open) return;
   if (e.code === "Escape" && panel.open) return;
   if (panel.open && e.code === "KeyP" && !menu) {
     close();
@@ -565,7 +772,10 @@ function init() {
     $("error").hidden = true;
     view.resize();
   });
-  btn("quick").disabled = btn("play").disabled = false;
+  btn("campaign").disabled =
+    btn("quick").disabled =
+    btn("play").disabled =
+      false;
 
   let slow = 0,
     stamp = 0;
@@ -576,6 +786,7 @@ function init() {
     const frame = (now - previous) / 1000,
       dt = Math.min(0.1, frame);
     previous = now;
+    if (boards.open) return;
     const trigger = gamepad();
     if (panel.open) return;
     if (active()) {

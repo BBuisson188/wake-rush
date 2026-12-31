@@ -70,12 +70,23 @@
           </svg>
           Quick Race
         </button>
-        <button class="cta" id="play" disabled>
+        <button class="cta" id="campaign" disabled>
           <svg viewBox="0 0 24 24">
-            <path fill="currentColor" d="M5 3v18l16-9z" />
+            <path
+              d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 6 5 6m11-6h4q0 6-5 6m-5 3v6m-5 1h10"
+            />
           </svg>
-          Free Ride
+          Campaign
         </button>
+        <div id="more">
+          <button class="cta" id="play" disabled>
+            <svg viewBox="0 0 24 24">
+              <path fill="currentColor" d="M5 3v18l16-9z" />
+            </svg>
+            Free Ride
+          </button>
+          <button class="cta" id="leaders">Leaderboards</button>
+        </div>
       </section>
       <section id="garage" aria-label="Choose boat and paint">
         <div id="design">
@@ -158,6 +169,42 @@
       <article></article>
       <div id="options"></div>
       <button id="close" class="cta">Back</button>
+    </dialog>
+    <dialog id="boards" aria-labelledby="boardTitle">
+      <div class="bar">
+        <h2 id="boardTitle">Leaderboards</h2>
+        <button id="exitBoard">Back</button>
+      </div>
+      <div class="bar">
+        <select id="board" aria-label="Leaderboard"></select>
+        <select id="skill" aria-label="Difficulty"></select>
+        <button id="refresh">Refresh</button>
+      </div>
+      <div class="bar captions">
+        <span id="rules"></span><span id="connection" role="status"></span>
+      </div>
+      <div id="sheet">
+        <table id="times"></table>
+        <div id="emptyBoard"></div>
+      </div>
+      <div id="queue" role="status"></div>
+      <div class="bar">
+        <span id="codeHelp"></span>
+        <button id="forget">Forget code</button>
+      </div>
+      <form id="codeForm" class="bar" autocomplete="off">
+        <input
+          type="password"
+          required
+          id="privateCode"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          aria-label="Private game code"
+          placeholder="Private game code"
+        />
+        <button type="submit">Use code</button>
+      </form>
     </dialog>
     <div id="error" hidden></div>
     <script type="module" src="/src/main.ts"></script>

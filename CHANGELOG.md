@@ -2,6 +2,9 @@
 
 Record each meaningful deployed game change here, with the actual build ID and concise user-facing release notes. Generate the in-game What's New from the same source where practical. Do not label a change deployed until the release has actually succeeded.
 
+## 0.7 — Campaign and leaderboards
+Race five courses in Campaign and see who takes the cup. Open Leaderboards to see the top ten for each course and difficulty. Enter your private game code there to share anonymous scores. Offline finishes wait on this device until you reconnect with a code.
+
 ## 0.6.1 — Clearer Cape navigation
 The gold passing sign now stays high above the water. A smaller, translucent blue arrow and buoy number preview the next pass. The signs stay in separate rows through waves and turns.
 

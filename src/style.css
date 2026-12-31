@@ -956,3 +956,250 @@ dialog .cta {
   border-width: 6px;
   border-bottom: 0;
 }
+
+/* Three launch rows leave room for the boat preview. */
+#brand {
+  --menuWidth: clamp(235px, 42 * var(--unit), 390px);
+}
+#campaign,
+#quick,
+#more {
+  width: var(--menuWidth);
+}
+#campaign {
+  background: #10607f;
+  border: 1px solid #79deff70;
+  box-shadow: 0 4px #043047;
+  margin-top: clamp(10px, 1.8vh, 17px);
+}
+#campaign:hover {
+  background: #117398;
+}
+#more {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 8px;
+  margin-top: clamp(10px, 1.8vh, 17px);
+}
+#more button {
+  width: 100%;
+  height: clamp(40px, 7 * var(--unit), 62px);
+  margin: 0;
+  background: #031e34db;
+  box-shadow: none;
+  font-size: clamp(18px, 3.3 * var(--unit), 32px);
+  border: 1px solid #ffffff70;
+}
+#leaders.pending:after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: -3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ffd277;
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  #brand {
+    left: var(--left);
+    top: 51%;
+    --menuWidth: clamp(205px, 54vh, 270px);
+  }
+  #brand h1 {
+    font-size: 15vh;
+  }
+  #where {
+    margin: 2vh 0;
+  }
+  #campaign,
+  #quick {
+    height: clamp(38px, 10vh, 48px);
+    font-size: 23px;
+  }
+  #more button {
+    height: 36px;
+    font-size: 16px;
+  }
+}
+@media (orientation: portrait) {
+  #brand {
+    top: 39%;
+    --unit: min(0.78vh, 1.1vw);
+  }
+  #tools {
+    top: 74px;
+  }
+}
+@media (orientation: landscape) and (min-height: 561px) {
+  #brand {
+    --unit: min(0.92vh, 0.72vw);
+    top: 50%;
+  }
+}
+
+#boards {
+  width: 600px;
+  max-width: 96vw;
+  background: linear-gradient(135deg, #103d56, #041d31 80%);
+}
+#boards [hidden] {
+  display: none;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bar + .bar {
+  margin-top: 12px;
+}
+#boards button,
+#boards select,
+#boards input {
+  border: 1px solid #b9eaff70;
+  color: white;
+  background: #051e32;
+  border-radius: 8px;
+  height: 44px;
+  padding: 0 14px;
+  margin: 0;
+  width: auto;
+}
+#boards button:hover {
+  border-color: white;
+}
+#boards input,
+#boards select {
+  min-width: 0;
+  font:
+    600 16px Barlow,
+    sans-serif;
+  flex: 1;
+}
+#boards input {
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: manipulation;
+}
+#boards input::placeholder {
+  color: #abc9db;
+}
+#boards #board {
+  flex: 1.6;
+}
+#boards #exitBoard,
+#codeForm button {
+  background: var(--orange);
+  border-color: transparent;
+}
+#connection {
+  color: #87eed6;
+  text-align: right;
+}
+.captions,
+#codeHelp {
+  color: #b6d6e9;
+  font-size: 14px;
+}
+#queue {
+  color: #ffcb71;
+}
+#sheet {
+  min-height: 145px;
+  margin: 10px 0 15px;
+}
+#emptyBoard:not(:empty) {
+  text-align: center;
+  padding: 40px 0;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#panel table {
+  margin: 14px 0;
+}
+td,
+th {
+  padding: 5px 9px;
+}
+th {
+  background: #041c30;
+  color: #b5d5e9;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+td:nth-child(2),
+th:nth-child(2) {
+  text-align: left;
+}
+td:first-child,
+th:first-child {
+  text-align: center;
+  font-weight: 800;
+}
+tr:nth-child(even) {
+  background: #aadfff0d;
+}
+tr.mine {
+  background: #087261;
+}
+#times tr:nth-child(2) td:first-child {
+  color: #ffd376;
+}
+#podium {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 5px;
+  margin: 12px 0;
+}
+#podium div {
+  width: 30%;
+  text-align: center;
+}
+#podium b {
+  display: block;
+  font:
+    italic 900 30px "Barlow Condensed",
+    sans-serif;
+  background: #bdd9ee;
+  color: #12324a;
+  height: 45px;
+  border-radius: 6px 6px 0 0;
+}
+#podium div:nth-child(2) b {
+  height: 62px;
+  background: #ffca54;
+}
+#podium div:last-child b {
+  height: 37px;
+  background: #f29567;
+}
+@media (max-width: 510px) {
+  #boards {
+    padding: 13px;
+  }
+  #boards button,
+  #boards select {
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  #boardTitle {
+    font-size: 32px;
+  }
+  td,
+  th {
+    padding: 6px 3px;
+    font-size: 13px;
+  }
+  .bar {
+    gap: 5px;
+  }
+}

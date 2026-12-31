@@ -105,6 +105,33 @@ test(
     assert.match(await page.textContent("#spec"), /#41/);
     await page.tap("#cabo");
     assert.match(await page.textContent("#location"), /Pacific swells/);
+    // Seed an offline queue and a different board's last known standings.
+    const candidate = await page.evaluate(() => {
+      const score = {
+        id: crypto.randomUUID(),
+        place: 2,
+        ms: 214532,
+        boat: "sprint",
+      };
+      localStorage.setItem(
+        "wr.scores.v1",
+        JSON.stringify([{ key: "cabo/normal", score }]),
+      );
+      localStorage.setItem(
+        "wr.board.campaign/hard",
+        JSON.stringify([
+          {
+            id: crypto.randomUUID(),
+            points: 40,
+            ms: 1340000,
+            boat: "deep-v",
+            wins: 3,
+            runnerUp: 1,
+          },
+        ]),
+      );
+      return score;
+    });
     await page.close();
     await context.setOffline(true);
     const cold = await open();
@@ -113,6 +140,13 @@ test(
       /"far":true/,
     );
     assert.equal(await cold.getAttribute("#cabo", "aria-pressed"), "true");
+    await cold.tap("#leaders");
+    await cold.selectOption("#board", "campaign");
+    await cold.selectOption("#skill", "2");
+    assert.match(await cold.textContent("#connection"), /Offline.*Saved/);
+    assert.match(await cold.textContent("#times"), /22:20.000/);
+    assert.match(await cold.textContent("#queue"), /1 pending/);
+    await cold.tap("#exitBoard");
     await cold.tap("#update");
     assert.equal(await cold.textContent("#update"), "Connect to update");
     await cold.click("#play");
@@ -245,6 +279,48 @@ test(
     await cold.click("#offline");
     assert.ok(removed);
     await cold.getByText("Retry download", { exact: true }).waitFor();
+    // Replace the network boundary before supplying a test code. No real writes.
+    await cold.evaluate(() => {
+      window.sent = [];
+      const native = window.fetch;
+      window.fetch = async (url, init) => {
+        if (
+          typeof url !== "string" ||
+          !url.startsWith(
+            "https://wake-rush-leaderboard.beau-atl.workers.dev/v1/",
+          )
+        ) {
+          if (init?.method === "POST") throw Error("Unexpected write");
+          return native(url, init);
+        }
+        const score = init.body ? JSON.parse(init.body) : null;
+        window.sent.push([url, score]);
+        return Response.json(
+          score ? { rank: 1, entries: [score] } : { entries: [] },
+        );
+      };
+    });
+    await cold.tap("#leaders");
+    await cold.fill("#privateCode", "fixture");
+    await cold.tap("#codeForm button");
+    assert.deepEqual(await cold.evaluate(() => window.sent), []);
+    await cold.tap("#exitBoard");
+    await context.setOffline(false);
+    await cold.waitForFunction(
+      () => localStorage.getItem("wr.scores.v1") === "[]",
+    );
+    const endpoint =
+      "https://wake-rush-leaderboard.beau-atl.workers.dev/v1/cabo/normal";
+    assert.deepEqual(await cold.evaluate(() => window.sent), [
+      [endpoint, null],
+      [endpoint, candidate],
+    ]);
+    await context.setOffline(true);
+    await cold.tap("#leaders");
+    await cold.selectOption("#board", "cabo");
+    assert.match(await cold.textContent("#times"), /3:34.532/);
+    await cold.tap("#forget");
+    await cold.tap("#exitBoard");
     await context.setOffline(false);
     await cold.click("#offline");
     await cold.waitForSelector("#offline.ready");

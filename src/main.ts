@@ -241,7 +241,7 @@ function controls() {
   );
 }
 $("helpBtn").onclick = controls;
-$("version").textContent = "v0.7.1 · " + BUILD + "  ›";
+$("version").textContent = "v0.7.2 · " + BUILD + "  ›";
 $("version").onclick = () => dialog("What's new", NOTES + "\n\nBuild " + BUILD);
 const check = offline($("offline"), btn("update"), () => menu);
 function launch(home = false, quick = false) {
@@ -292,7 +292,7 @@ function setupRace() {
       (track.single
         ? "One buoy per turn. Pass left of red and right of green. Round the sandy tip back into the bay."
         : track.linear
-          ? "Five rapids narrow to as little as 20 m. Ease off before the chute and make small corrections as the current swings your bow."
+          ? "Five rapids narrow to as little as 20 m. Line up with both buoy pairs, then let the wheel center. The current pushes harder when you turn across it."
           : track === bahamas
             ? "Blue on your left, pink on your right. Ease off for the right hairpin around the lighthouse."
             : track.ocean

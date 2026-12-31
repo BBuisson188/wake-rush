@@ -146,13 +146,20 @@ export class Drive {
       if (strength > 0) {
         const heading = channel(this.z).heading;
         const surge = eddy(this.x, this.z, this.time);
-        const cross = Math.sin(this.yaw - heading);
+        const angle = this.yaw - heading;
+        const cross = Math.sin(angle);
+        // Flow along the keel damps small deviations. Blend into stronger
+        // broadside pressure between about 11 and 26 degrees off the current.
+        const exposed = clamp((0.98 - Math.cos(angle)) / 0.08);
         const push = (dt * strength) / spec.grip;
-        const shove = (13 * cross + 3.5 * surge) * push;
+        const shove =
+          ((2 + 6 * exposed) * cross + (0.7 + 1.3 * exposed) * surge) * push;
         const downstream = (4.5 + 1.5 * surge) * push;
         this.x += Math.cos(heading) * shove - Math.sin(heading) * downstream;
         this.z += Math.sin(heading) * shove + Math.cos(heading) * downstream;
-        this.yaw += push * (0.88 * cross + 0.39 * surge) * (0.65 + 0.6 * run);
+        const twist =
+          (1.8 * exposed - 1.25) * cross + (0.04 + 0.12 * exposed) * surge;
+        this.yaw += push * twist * (0.65 + 0.6 * run);
       }
     }
     if (blocked(this.x, this.z)) {

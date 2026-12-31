@@ -1,4 +1,4 @@
-import { eddy, rapid } from "./waters.ts";
+import { rapid } from "./waters.ts";
 import { Drive } from "./drive.ts";
 import {
   gates,
@@ -202,11 +202,7 @@ export class Racer extends Drive {
     );
     const water = this.track.linear ? rapid(this.z) : 0;
     const turn = clamp(
-      water > 0
-        ? error * 4 -
-            0.31 * water * eddy(this.x, this.z, this.time) -
-            this.steer * 0.19
-        : error * 2.6,
+      water > 0 ? error * 4 - this.steer * 0.19 : error * 2.6,
       -1,
       1,
     );

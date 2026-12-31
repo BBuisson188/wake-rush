@@ -177,3 +177,7 @@ Sound is crucial: distinct engine tones with throttle/RPM and speed response; re
 ## Grand Canyon contact · 0.7.1
 
 Canyon side walls deflect the boat back into the water. A scrape costs less speed than a head-on hit. Preserve throttle, active boost and checkpoint progress. Apply the same collision rules to AI boats and Free Ride. Only the ends of the river use automatic boundary recovery. Return to course remains available from Pause during a race.
+
+## Grand Canyon handling · 0.7.2
+
+All hulls should clear each chute from a straight, centered entry with the wheel released. Small deviations settle while angled approaches still expose the hull to stronger sideways force and rotation. Eddies continue to rock the boat and slow upstream travel. AI pilots steer using the visible course and boat state without sampling the eddy force ahead of the physics step. Gate spacing and wall contact rules stay unchanged.

@@ -42,7 +42,7 @@ test("Cape water builds smoothly to full Gulf swell before returning to shelter"
   }
 });
 
-test("five narrowing rapids catch angled bows and disturb straight entries", () => {
+test("five rapids damp small heading errors but catch angled bows", () => {
   assert.equal(runs.length, 5);
   for (const i of runs) {
     const start = -stride * i,
@@ -65,18 +65,25 @@ test("five narrowing rapids catch angled bows and disturb straight entries", () 
       assert.equal(d.flight, 0);
     }
     assert.equal(d.crash, 0);
-    return { yaw: d.yaw - heading - angle, shift: d.x - x };
+    return {
+      yaw: d.yaw - heading - angle,
+      shift: (d.x - channel(d.z).x) * Math.cos(heading),
+    };
   }
   for (const i of runs) {
     const straight = drift(0, i + 1);
-    assert.ok(Math.abs(straight.yaw) > 0.04 && Math.abs(straight.yaw) < 0.2);
+    assert.ok(Math.abs(straight.yaw) < 0.025);
+    assert.ok(Math.abs(straight.shift) < 0.5);
     for (const sign of [-1, 1]) {
+      const slight = drift(0.13 * sign, i + 1);
+      assert.ok(slight.yaw * sign < -0.025);
       const angled = drift(0.45 * sign, i + 1);
       assert.ok(angled.yaw * sign > 0);
-      assert.ok((angled.yaw - straight.yaw) * sign > 0.1);
+      assert.ok((angled.yaw - straight.yaw) * sign > 0.05);
+      assert.ok(angled.shift * sign > 4);
     }
   }
-  assert.ok(Math.abs(drift(0, 20).shift) > 1);
+  assert.ok(Math.abs(drift(0, 20).shift) > 0.05);
   assert.equal(drift(0.45, 0).yaw, 0);
 });
 
@@ -98,15 +105,44 @@ test("each rapid pinches to the full width of its buoy pair", () => {
   assert.deepEqual(spans, [32, 26, 20, 24, 20]);
 });
 
-test("whitewater needs corrections but remains steerable at a moderate throttle", () => {
-  function traverse(start, correct) {
+test("a centered wheel holds the line through all five chutes across hulls, speeds and eddy phases", () => {
+  for (const start of runs)
+    for (const model of [0, 1, 2])
+      for (const power of [0.45, 0.7, 1])
+        for (const time of [0, 7.4, 51.7, 136.4]) {
+          const d = new Drive(canyon);
+          d.z = -(start + 0.3) * stride;
+          const { x, heading } = channel(d.z);
+          Object.assign(d, {
+            x,
+            model,
+            power,
+            time,
+            speed: power * 30 + 9,
+            yaw: heading,
+            course: heading,
+          });
+          d.floatAtRest();
+          const exit = -(start + 2.7) * stride;
+          for (let i = 0; i < 44 * 60 && d.z > exit; i++) {
+            d.step(1 / 60, 0);
+            assert.ok(!d.crash && !d.wallHit && !d.hit);
+            assert.ok(Math.abs(d.yaw - heading) < 0.03);
+            assert.ok(Math.abs(d.x - channel(d.z).x) * Math.cos(heading) < 6);
+          }
+          assert.ok(d.z <= exit);
+        }
+});
+
+test("small entry errors are forgiving and sharper entries can be corrected", () => {
+  function traverse(start, angle, correct) {
     const d = new Drive(canyon);
     d.z = -(start + 0.3) * stride;
     const { x, heading } = channel(d.z);
     Object.assign(d, {
       x,
-      yaw: heading,
-      course: heading,
+      yaw: heading + angle,
+      course: heading + angle,
       speed: 22,
       power: 0.45,
     });
@@ -121,15 +157,18 @@ test("whitewater needs corrections but remains steerable at a moderate throttle"
         );
       }
       d.step(1 / 60, turn);
-      if (d.crash || d.wallHit) return false;
+      if (d.crash || d.wallHit || d.hit) return false;
       assert.equal(d.flight, 0);
       if (d.z < -(start + 2.5) * stride) return true;
     }
     assert.fail("stalled inside rapid");
   }
   for (const start of runs) {
-    assert.equal(traverse(start, false), false);
-    assert.equal(traverse(start, true), true);
+    for (const side of [-1, 1]) {
+      assert.equal(traverse(start, side * 0.09, false), true);
+      assert.equal(traverse(start, side * 0.45, false), false);
+      assert.equal(traverse(start, side * 0.45, true), true);
+    }
   }
 });
 

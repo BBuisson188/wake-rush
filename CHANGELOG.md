@@ -2,6 +2,9 @@
 
 Record each meaningful deployed game change here, with the actual build ID and concise user-facing release notes. Generate the in-game What's New from the same source where practical. Do not label a change deployed until the release has actually succeeded.
 
+## 0.7.2 — Steadier canyon rapids
+Line up with both pairs of buoys and let the wheel center. The current helps settle small heading errors. Angled entries still get pushed sideways. Rivals now steer by their heading and position without reading the eddies directly.
+
 ## 0.7.1 — Phone controls and canyon walls
 Resume stays at the top of the pause menu, even when you scroll through Controls. Double tapping during a race no longer zooms the page. Grand Canyon walls bounce you back into the river. Scrape the wall and you lose a little speed. Hit it head-on and you lose much more.
 

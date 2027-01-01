@@ -1,4 +1,4 @@
-import { showBoard, scores, elapsed } from "./boards";
+import { showBoard, scores, elapsed, nameDialog, askName } from "./boards";
 import { boardKey, hulls, awards } from "./scores";
 import {
   tour,
@@ -241,7 +241,7 @@ function controls() {
   );
 }
 $("helpBtn").onclick = controls;
-$("version").textContent = "v0.7.3 · " + BUILD + "  ›";
+$("version").textContent = "v0.8 · " + BUILD + "  ›";
 $("version").onclick = () => dialog("What's new", NOTES + "\n\nBuild " + BUILD);
 const check = offline($("offline"), btn("update"), () => menu);
 function launch(home = false, quick = false) {
@@ -453,9 +453,14 @@ function endRound(s: Season, r?: Race) {
   finishRound(s, r ?? race);
   const result = campaignScore(s);
   const id = result
-    ? scores.record(boardKey("campaign", s.level), result.boat, {
-        rounds: result.rounds,
-      })
+    ? scores.record(
+        boardKey("campaign", s.level),
+        result.boat,
+        {
+          rounds: result.rounds,
+        },
+        true,
+      )
     : undefined;
   persist(s);
   launch(true);
@@ -477,12 +482,18 @@ function results(r: Race) {
     );
   } catch {}
   if (!muted) motor.beep(1180, 0.52);
-  const scoreId = scores.record(boardKey(track.id, level), hulls[model], {
-    place: rank,
-    ms: Math.round(p.finish * 1000),
-  });
+  const scoreId = scores.record(
+    boardKey(track.id, level),
+    hulls[model],
+    {
+      place: rank,
+      ms: Math.round(p.finish * 1000),
+    },
+    true,
+  );
   if (season?.racing) {
     endRound(season, r);
+    if (scoreId) void askName();
     return;
   }
   const rows = r
@@ -516,6 +527,7 @@ function results(r: Race) {
     },
   );
   panel.classList.add("results");
+  if (scoreId) void askName();
   $("close").textContent = "Main menu";
 }
 $("play").onclick = () => launch();
@@ -688,7 +700,7 @@ document.addEventListener("gesturestart", (e) => e.preventDefault(), {
   passive: false,
 });
 window.onkeydown = (e) => {
-  if (e.repeat || boards.open) return;
+  if (e.repeat || boards.open || nameDialog.open) return;
   if (e.code === "Escape" && panel.open) return;
   if (panel.open && e.code === "KeyP" && !menu) {
     close();
@@ -820,7 +832,7 @@ function init() {
     const frame = (now - previous) / 1000,
       dt = Math.min(0.1, frame);
     previous = now;
-    if (boards.open) return;
+    if (boards.open || nameDialog.open) return;
     const trigger = gamepad();
     if (panel.open) return;
     if (active()) {

@@ -172,6 +172,26 @@
       </div>
       <button id="close" class="cta">Back</button>
     </dialog>
+    <dialog id="nameDialog" aria-labelledby="nameTitle">
+      <form id="nameForm" autocomplete="off">
+        <h2 id="nameTitle">Leaderboard</h2>
+        <p id="nameStatus" role="status"></p>
+        <label for="driver">Public display name</label>
+        <input
+          id="driver"
+          type="text"
+          maxlength="16"
+          placeholder="Enter your name"
+          spellcheck="false"
+          autocapitalize="words"
+          enterkeyhint="done"
+        />
+        <div class="bar">
+          <button id="guest" type="button">Use Guest</button>
+          <button id="postScore" class="cta" type="submit">Post score</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="boards" aria-labelledby="boardTitle">
       <div class="bar">
         <h2 id="boardTitle">Leaderboards</h2>

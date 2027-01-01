@@ -1,6 +1,6 @@
 import { courses } from "./lake.ts";
 import { levels } from "./race.ts";
-import { boardKey, Scores, hulls } from "./scores.ts";
+import { boardKey, Scores, hulls, displayName, read, write } from "./scores.ts";
 
 const el = (id: string) => document.getElementById(id)!;
 const panel = el("boards") as HTMLDialogElement;
@@ -79,6 +79,7 @@ function render() {
   table.replaceChildren(
     row(true, [
       "#",
+      "Driver",
       "Boat",
       ...(campaign ? ["Pts", "Wins", "2nd"] : ["Finish"]),
       "Time",
@@ -87,6 +88,7 @@ function render() {
   entries?.forEach((e, i) => {
     const tr = row(false, [
       i + 1,
+      displayName(e.name) || "Guest",
       labels[e.boat === "mixed" ? 3 : hulls.indexOf(e.boat)],
       ...("place" in e ? [e.place + " / 6"] : [e.points, e.wins, e.runnerUp]),
       elapsed(e.ms),
@@ -134,3 +136,59 @@ export function showBoard(course: string, level: number, id = "") {
   refresh();
 }
 export { scores };
+
+export const nameDialog = el("nameDialog") as HTMLDialogElement;
+const input = el("driver") as HTMLInputElement;
+const lastName = "wr.driver.v1";
+function completeName(value: string) {
+  const name = displayName(value);
+  if (name) write(lastName, name);
+  nameDialog.close();
+  void scores.finishNaming(name);
+}
+el("nameForm").onsubmit = (e) => {
+  e.preventDefault();
+  completeName(input.value);
+};
+el("guest").onclick = () => completeName("");
+nameDialog.oncancel = (e) => {
+  e.preventDefault();
+  completeName("");
+};
+
+// A final round can qualify on two boards. Check both before asking once.
+export async function askName() {
+  if (!scores.candidates().length && !navigator.onLine) {
+    completeName("");
+    return;
+  }
+  const status = el("nameStatus");
+  const form = el("nameForm");
+  status.textContent = "Checking the top 10…";
+  form.classList.add("checking");
+  nameDialog.showModal();
+  const checked = await Promise.race([
+    scores.sync().then(() => true),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1800)),
+  ]);
+  if (!nameDialog.open) return;
+  const candidates = scores.candidates();
+  if (!candidates.length) {
+    completeName("");
+    return;
+  }
+  const confirmed =
+    checked &&
+    navigator.onLine &&
+    candidates.every((c) => !scores.failed.has(c.key));
+  const labels = candidates.map(
+    ({ key }) =>
+      courses.find((c) => key.startsWith(c.id + "/"))?.name ?? "Campaign",
+  );
+  status.textContent =
+    labels.join(" + ") + (confirmed ? " · Top 10" : " · Pending top 10 check");
+  input.value = displayName(read(lastName));
+  form.classList.remove("checking");
+  input.focus();
+  input.select();
+}

@@ -2,6 +2,9 @@
 
 Record each meaningful deployed game change here, with the actual build ID and concise user-facing release notes. Generate the in-game What's New from the same source where practical. Do not label a change deployed until the release has actually succeeded.
 
+## 0.8 — Leaderboard names
+Choose a public name when you make the top ten. Keep the last name, change it or race as Guest. Offline results carry your choice when they sync. A final race and campaign can share one prompt.
+
 ## 0.7.3 — Automatic leaderboard sync
 Qualifying scores upload anonymously without a game code. Finish offline and your results will sync when the game is open and connected again.
 

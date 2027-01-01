@@ -16,7 +16,15 @@ const uuid =
   /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export type Finish = { place: number; ms: number };
 type Totals = { ms: number; points: number; wins: number; runnerUp: number };
-type Identity = { id: string; boat: string };
+type Identity = { id: string; boat: string; name?: string };
+export function displayName(raw: unknown) {
+  if (typeof raw !== "string") return "";
+  const name = raw
+    .replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, "")
+    .trim()
+    .replace(/\s+/g, " ");
+  return name.length <= 16 ? name : "";
+}
 export type Entry = Identity & (Finish | Totals);
 type Submission = Identity & (Finish | { rounds: Finish[] });
 type Pending = { key: string; score: Submission };
@@ -84,6 +92,14 @@ function validBoard(key: string, entries: Entry[]) {
   );
 }
 
+function qualifies(s: Submission, entries: Entry[]) {
+  const value = "rounds" in s ? totals(s.rounds) : s;
+  return (
+    !entries.some((e) => e.id === s.id) &&
+    (entries.length < 10 || compare(value, entries[9]) < 0)
+  );
+}
+
 export function read(key: string) {
   try {
     return JSON.parse(localStorage.getItem(key) ?? "null");
@@ -106,6 +122,7 @@ export class Scores {
   failed = new Set<string>();
   busy = new Set<string>();
   volatile = false;
+  private naming = new Set<string>();
   private running?: Promise<void>;
   private requested = new Set<string>();
   changed = () => {};
@@ -122,13 +139,35 @@ export class Scores {
       sessionStorage.removeItem("wr.gameCode");
     } catch {}
   }
-  record(key: string, boat: string, result: Finish | { rounds: Finish[] }) {
+  record(
+    key: string,
+    boat: string,
+    result: Finish | { rounds: Finish[] },
+    ask = false,
+  ) {
     const item = { key, score: { id: crypto.randomUUID(), boat, ...result } };
     if (!valid(item)) return;
+    if (ask) this.naming.add(item.score.id);
     this.pending.push(item);
     this.save();
-    void this.sync();
+    if (!ask) void this.sync();
     return item.score.id;
+  }
+  candidates() {
+    return this.pending.filter(({ key, score }) => {
+      if (!this.naming.has(score.id)) return false;
+      const entries = this.cache.get(key);
+      return !entries || qualifies(score, entries);
+    });
+  }
+  finishNaming(raw: string) {
+    const name = displayName(raw);
+    for (const { score } of this.pending) {
+      if (this.naming.has(score.id) && name) score.name = name;
+    }
+    this.naming.clear();
+    this.save();
+    return this.sync();
   }
   private save() {
     this.volatile = !write(queueKey, this.pending);
@@ -170,13 +209,10 @@ export class Scores {
   private async submit(key: string, entries: Entry[]) {
     for (const item of this.pending.filter((item) => item.key === key)) {
       const s = item.score;
-      const value = "rounds" in s ? totals(s.rounds) : s;
       // Only a fresh, complete top ten can rule out a new result. A lost
       // acknowledgement may also have left our own UUID on the board.
-      if (
-        !entries.some((e) => e.id === s.id) &&
-        (entries.length < 10 || compare(value, entries[9]) < 0)
-      ) {
+      if (qualifies(s, entries)) {
+        if (this.naming.has(s.id)) continue;
         entries = await this.request(key, s);
       }
       this.pending.splice(this.pending.indexOf(item), 1);

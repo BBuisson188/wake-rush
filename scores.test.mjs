@@ -205,3 +205,53 @@ test("campaign persists a locked grid, restart budget, local points and five tim
       });
   }
 });
+
+test("hold a top ten result for a name, filter a tied cutoff and reuse the name on retry", async () => {
+  const s = new Scores();
+  navigator.onLine = true;
+  const entries = results();
+  reply = () => Response.json({ entries });
+  const id = s.record(key, "deep-v", { place: 1, ms: 250000 }, true);
+  s.record(key, "sprint", finish, true);
+  await s.sync();
+  assert.equal(calls.length, 1);
+  assert.deepEqual(
+    s.candidates().map((c) => c.score.id),
+    [id],
+  );
+  reply = (body) =>
+    body ? new Response(null, { status: 503 }) : Response.json({ entries });
+  await s.finishNaming("  Sam   R  ");
+  assert.equal(calls.at(-1).body.name, "Sam R");
+  const retry = new Scores();
+  reply = (body) =>
+    Response.json(
+      body ? { entries: [body, ...entries.slice(0, 9)], rank: 1 } : { entries },
+    );
+  await retry.sync();
+  assert.equal(calls.at(-1).body.id, id);
+  assert.equal(retry.pending.length, 0);
+  assert.equal(new Scores().cache.get(key)[0].name, "Sam R");
+});
+test("name the last race and campaign together offline, then let a different racer choose Guest", async () => {
+  const s = new Scores();
+  s.record(key, "catamaran", finish, true);
+  s.record("campaign/easy", "mixed", { rounds }, true);
+  await s.finishNaming("River");
+  s.record(key, "deep-v", finish, true);
+  await s.finishNaming("");
+  assert.equal(calls.length, 0);
+  const saved = new Scores();
+  assert.deepEqual(
+    saved.pending.map((p) => p.score.name),
+    ["River", "River", undefined],
+  );
+  navigator.onLine = true;
+  reply = (body) =>
+    Response.json(body ? { rank: null, entries: [] } : { entries: [] });
+  await saved.sync();
+  assert.deepEqual(
+    calls.filter((c) => c.body).map((c) => c.body.name),
+    ["River", undefined, "River"],
+  );
+});
